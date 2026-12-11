@@ -1,13 +1,40 @@
 plugins { id 'com.android.application' }
 
+def signingStorePath = System.getenv('TEAMWORK_KEYSTORE_PATH')
+def signingStorePassword = System.getenv('TEAMWORK_KEYSTORE_PASSWORD')
+def signingKeyAlias = System.getenv('TEAMWORK_KEY_ALIAS')
+def signingKeyPassword = System.getenv('TEAMWORK_KEY_PASSWORD')
+
 android {
     namespace 'com.bestpropertyfind.app'
     compileSdk 35
+
     defaultConfig {
         applicationId 'com.teamwork.crm'
         minSdk 23
         targetSdk 35
-        versionCode 7
-        versionName '1.0.8'
+        versionCode 8
+        versionName '1.0.9'
+    }
+
+    signingConfigs {
+        stableRelease {
+            if (signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword) {
+                storeFile file(signingStorePath)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.stableRelease
+        }
+        release {
+            signingConfig signingConfigs.stableRelease
+            minifyEnabled false
+        }
     }
 }
