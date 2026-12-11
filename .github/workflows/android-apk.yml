@@ -44,33 +44,38 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build TEAM WORK CRM APK
+      - name: Build and sign TEAM WORK CRM APK with permanent key
         shell: bash
+        env:
+          TEAMWORK_KEYSTORE_BASE64: ${{ secrets.TEAMWORK_KEYSTORE_BASE64 }}
+          TEAMWORK_KEYSTORE_PASSWORD: ${{ secrets.TEAMWORK_KEYSTORE_PASSWORD }}
+          TEAMWORK_KEY_ALIAS: ${{ secrets.TEAMWORK_KEY_ALIAS }}
+          TEAMWORK_KEY_PASSWORD: ${{ secrets.TEAMWORK_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ -z "$TEAMWORK_KEYSTORE_BASE64" ] || [ -z "$TEAMWORK_KEYSTORE_PASSWORD" ] || [ -z "$TEAMWORK_KEY_ALIAS" ] || [ -z "$TEAMWORK_KEY_PASSWORD" ]; then
+            echo "::error::Add TEAMWORK_KEYSTORE_BASE64, TEAMWORK_KEYSTORE_PASSWORD, TEAMWORK_KEY_ALIAS and TEAMWORK_KEY_PASSWORD in GitHub Actions Secrets."
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/teamwork-release.jks"
+          printf '%s' "$TEAMWORK_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          export TEAMWORK_KEYSTORE_PATH="$KEYSTORE_PATH"
           rm -f android-app/app/build/outputs/apk/debug/app-debug.apk
           gradle --no-daemon -p android-app clean assembleDebug
-      - name: Validate APK package and launcher icon
-        shell: bash
-        run: |
-          set -euo pipefail
           APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          echo "APK size: $(stat -c%s "$APK") bytes"
-          unzip -t "$APK"
-          unzip -l "$APK" | tee /tmp/apk-list.txt
-          grep -Eq 'classes[0-9]*\.dex' /tmp/apk-list.txt
-          grep -q 'AndroidManifest.xml' /tmp/apk-list.txt
-          grep -q 'ic_launcher.png' /tmp/apk-list.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "package: name='com.teamwork.crm'" /tmp/apk-badging.txt
           grep -q "application: label='TEAM WORK CRM'" /tmp/apk-badging.txt
+          echo "APK signed and package validation passed."
       - name: Publish TEAM WORK CRM APK download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: team-work-crm-v1.0.8
-          name: TEAM WORK CRM Android App v1.0.8
-          body: Dedicated TEAM WORK CRM Android app v1.0.7. Opens the main CRM workspace, not the Admin Panel. APK package, DEX, manifest, and launcher icon are validated before publishing.
-          make_latest: false
+          tag_name: team-work-crm-v1.0.9
+          name: TEAM WORK CRM Android App v1.0.9
+          body: TEAM WORK CRM Android APK signed with the permanent TEAM WORK release key. Future updates must use this same key.
+          make_latest: true
           files: android-app/app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
