@@ -693,7 +693,7 @@ $('referralForm').addEventListener('submit',async e=>{
    const email=($('refEmail')?.value??'').trim().toLowerCase();
    const phone=($('refPhone')?.value??'').trim().replace(/[\s()-]/g,'');
    if(!email||!/^\S+@\S+\.\S+$/.test(email))throw new Error('Valid email address भरें।');
-   if(!/^\\+?\d{10,15}$/.test(phone))throw new Error('सही मोबाइल नंबर भरें।');
+   if(!/^\+?\d{10,15}$/.test(phone))throw new Error('सही मोबाइल नंबर भरें।');
    const result=await referralApi({action:'register',full_name:($('refFullName')?.value??'').trim(),email,phone,designation:($('refDesignation')?.value??''),sponsor_referral_id:($('sponsorReferralId')?.value??'').trim(),password:($('refRegisterPassword')?.value??'')});
    referralMessage('Registration सफल! आपका Referral ID: '+result.referral_id+'। Login के लिए Referral ID, मोबाइल नंबर या Email और Password इस्तेमाल करें। Main Admin approval के बाद access मिलेगा।');
    $('referralForm').reset();
