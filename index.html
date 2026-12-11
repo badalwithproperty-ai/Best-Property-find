@@ -543,6 +543,19 @@ body.referral-register #legacyLogin{display:none!important}
 })();
 </script>
 <script>
+/* Early auth navigation fallback: keep the legacy-login action available even
+   if a later CRM script fails before its function declarations are evaluated. */
+window.showLegacyLogin = function () {
+  var referral = document.getElementById('referralForm');
+  var legacy = document.getElementById('legacyLogin');
+  if (!referral || !legacy) return;
+  referral.classList.add('hidden');
+  legacy.classList.remove('hidden');
+  legacy.style.display = 'block';
+  if (legacy.scrollIntoView) legacy.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+</script>
+<script>
 'use strict';
 
 const SUPABASE_URL='https://gevdyoshdxquxxavchyb.supabase.co';
