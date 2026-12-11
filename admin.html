@@ -127,12 +127,19 @@ async function callReferralAdminAction(action,userId,role){
  const {data:sessionData,error:sessionError}=await adminSupabase.auth.getSession();
  if(sessionError)throw sessionError;
  const session=sessionData.session;if(!session)throw new Error('पहले मुख्य ऐप में लॉगिन करें।');
- const response=await fetch(ADMIN_SUPABASE_URL+'/functions/v1/referral-auth',{
-  method:'POST',
-  headers:{'Content-Type':'application/json','apikey':ADMIN_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},
-  body:JSON.stringify({action,user_id:userId,role})
- });
- const result=await response.json().catch(()=>({error:'Server response पढ़ा नहीं जा सका।'}));
+ let response;
+ try {
+  response=await fetch(ADMIN_SUPABASE_URL+'/functions/v1/referral-auth',{
+   method:'POST',mode:'cors',cache:'no-store',
+   headers:{'Content-Type':'application/json','apikey':ADMIN_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},
+   body:JSON.stringify({action,user_id:userId,role})
+  });
+ } catch(fetchError) {
+  throw new Error('Supabase function तक कनेक्शन नहीं हुआ (network/CORS). इंटरनेट जाँचकर दोबारा कोशिश करें।');
+ }
+ const raw=await response.text();
+ let result={};
+ try { result=raw?JSON.parse(raw):{}; } catch(parseError) { result={error:raw||'Server response खाली है।'}; }
  if(!response.ok)throw new Error(result.error||'Action failed ('+response.status+')');
  return result;
 }
