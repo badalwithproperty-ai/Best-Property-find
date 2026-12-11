@@ -423,10 +423,13 @@ body.more-open #app>.workspace-header,body.more-open #content,body.more-open #tw
 @media(min-width:700px){#auth{max-width:500px!important}.drawer-sheet{width:340px}}
 
 
-/* Final reference fidelity refinements for the four supplied mobile screens */
-#referralForm{display:none!important}
-#auth #legacyLogin{display:block!important}
-#auth #legacyLogin.hidden{display:block!important}
+/* Auth form visibility: referral login and registration are the only active auth flows. */
+#auth #referralForm{display:block!important}
+#auth #referralForm.hidden{display:none!important}
+#auth #legacyLogin{display:none!important}
+#auth #legacyLogin.hidden{display:none!important}
+#auth #referralForm #refLoginFields.hidden,
+#auth #referralForm #refRegisterFields.hidden{display:none!important}
 #legacyLogin .login-referral-link{display:none!important}
 #auth .card{padding-top:22px!important}
 #authForm .field{position:relative}
@@ -642,11 +645,11 @@ function referralMessage(text,isError=false){
  const box=$('refMsg');box.textContent=text;box.classList.remove('hidden','err');if(isError)box.classList.add('err');
 }
 function setReferralMode(next){
- referralMode=next;
- document.body.classList.toggle('referral-register',new URLSearchParams(location.search).has('join')&&next==='register');
+ referralMode=next==='register'?'register':'login';
+ document.body.classList.toggle('referral-register',referralMode==='register');
  $('referralForm').classList.remove('hidden');
  $('legacyLogin').classList.add('hidden');
- $('legacyLogin').style.display='';
+ $('legacyLogin').style.display='none';
  $('refLoginFields').classList.toggle('hidden',next!=='login');
  $('refRegisterFields').classList.toggle('hidden',next!=='register');
  $('refSubmit').classList.remove('hidden');$('refSubmit').textContent=next==='login'?'Login':'Create Account';
