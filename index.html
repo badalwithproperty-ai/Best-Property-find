@@ -486,15 +486,15 @@ body.referral-register #legacyLogin{display:none!important}
     <form id="referralForm" class="hidden">
       <div id="refLoginFields">
         <div class="field"><label>Referral ID / Mobile Number / Email</label><input id="refLoginId" type="text" autocomplete="username" placeholder="6-digit ID, mobile number or email" required></div>
-        <div class="field"><label>Password</label><input id="refLoginPassword" type="password" minlength="8" autocomplete="current-password"></div>
+        <div class="field"><label>Password</label><input id="refLoginPassword" type="password" minlength="8" autocomplete="current-password" required></div>
       </div>
       <div id="refRegisterFields" class="hidden">
-        <div class="field"><label>Full name</label><input id="refFullName" autocomplete="name"></div>
-        <div class="field"><label>Email address</label><input id="refEmail" type="email" autocomplete="email" placeholder="name@example.com"></div>
-        <div class="field"><label>Mobile number</label><input id="refPhone" type="tel" autocomplete="tel" placeholder="9876543210"></div>
+        <div class="field"><label>Full name</label><input id="refFullName" autocomplete="name" required></div>
+        <div class="field"><label>Email address</label><input id="refEmail" type="email" autocomplete="email" placeholder="name@example.com" required></div>
+        <div class="field"><label>Mobile number</label><input id="refPhone" type="tel" autocomplete="tel" placeholder="9876543210" inputmode="tel" required></div>
         <div class="field"><label>Designation</label><select id="refDesignation"><option value="Associate">Associate</option><option>Sales Executive</option><option>Senior Sales Executive</option><option>Team Leader</option><option>Sales Manager</option><option>Other</option></select></div>
-        <div class="field"><label>Sponsor's 6-digit Referral ID</label><input id="sponsorReferralId" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Referral ID of the person who invited you"></div>
-        <div class="field"><label>Create password (minimum 8 characters)</label><input id="refRegisterPassword" type="password" minlength="8" autocomplete="new-password"></div>
+        <div class="field"><label>Sponsor's 6-digit Referral ID</label><input id="sponsorReferralId" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Referral ID of the person who invited you" required></div>
+        <div class="field"><label>Create password (minimum 8 characters)</label><input id="refRegisterPassword" type="password" minlength="8" autocomplete="new-password" required></div>
       </div>
       <div class="actions"><button id="refSubmit" type="submit">Login</button></div>
     </form>
@@ -695,9 +695,9 @@ $('referralForm').addEventListener('submit',async e=>{
    if(!email||!/^\S+@\S+\.\S+$/.test(email))throw new Error('Valid email address भरें।');
    if(!/^\+?\d{10,15}$/.test(phone))throw new Error('सही मोबाइल नंबर भरें।');
    const result=await referralApi({action:'register',full_name:($('refFullName')?.value??'').trim(),email,phone,designation:($('refDesignation')?.value??''),sponsor_referral_id:($('sponsorReferralId')?.value??'').trim(),password:($('refRegisterPassword')?.value??'')});
-   referralMessage('Registration सफल! आपका Referral ID: '+result.referral_id+'। Login के लिए Referral ID, मोबाइल नंबर या Email और Password इस्तेमाल करें। Main Admin approval के बाद access मिलेगा।');
    $('referralForm').reset();
    setReferralMode('login');
+   referralMessage('Registration सफल! आपका Referral ID: '+result.referral_id+'। इसे सुरक्षित रखें। Login के लिए Referral ID, मोबाइल नंबर या Email और Password इस्तेमाल करें। Main Admin approval के बाद CRM access मिलेगा।');
   }
  }catch(err){referralMessage(err.message||'Request failed',true)}
  finally{authBusy=false;$('refSubmit').disabled=false}
@@ -727,7 +727,7 @@ async function init(){
   const sessionResult=await withTimeout(sb.auth.getSession(),'Session check');
   if(sessionResult.error)throw sessionResult.error;
   if(sessionResult.data.session)await load(sessionResult.data.session.user);
-  else {showLogin();const hp=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);const ae=hp.get('error_description')||hp.get('error');if(ae){message('Email confirmation error: '+ae+'। Supabase Auth में Site URL और Redirect URLs जाँचने होंगे।',true);history.replaceState(null,'',location.pathname+location.search)}else if(new URLSearchParams(location.search).get('confirmed')==='1'){message('Email confirmed. अब उसी email और password से Login करें।')}else message('Login करने के लिए email और password भरें।')}
+  else {showLogin();const hp=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);const ae=hp.get('error_description')||hp.get('error');if(ae){message('Email confirmation error: '+ae+'। Supabase Auth में Site URL और Redirect URLs जाँचने होंगे।',true);history.replaceState(null,'',location.pathname+location.search)}else if(new URLSearchParams(location.search).get('confirmed')==='1'){message('Email confirmed. अब उसी email और password से Login करें।')}else message('Login के लिए Referral ID, मोबाइल नंबर या Email और Password भरें।')}
   sb.auth.onAuthStateChange((event,session)=>{
    if(event==='SIGNED_OUT'){setTimeout(()=>showLogin(),0);return}
    if(session){
