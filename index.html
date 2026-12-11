@@ -486,15 +486,15 @@ body.referral-register #legacyLogin{display:none!important}
     <form id="referralForm" class="hidden">
       <div id="refLoginFields">
         <div class="field"><label>Referral ID / Mobile Number / Email</label><input id="refLoginId" type="text" autocomplete="username" placeholder="6-digit ID, mobile number or email" required></div>
-        <div class="field"><label>Password</label><input id="refLoginPassword" type="password" minlength="8" autocomplete="current-password" required></div>
+        <div class="field"><label>Password</label><input id="refLoginPassword" type="password" minlength="8" autocomplete="current-password"></div>
       </div>
       <div id="refRegisterFields" class="hidden">
-        <div class="field"><label>Full name</label><input id="refFullName" autocomplete="name" required></div>
-        <div class="field"><label>Email address</label><input id="refEmail" type="email" autocomplete="email" placeholder="name@example.com" required></div>
-        <div class="field"><label>Mobile number</label><input id="refPhone" type="tel" autocomplete="tel" placeholder="9876543210" inputmode="tel" required></div>
+        <div class="field"><label>Full name</label><input id="refFullName" autocomplete="name"></div>
+        <div class="field"><label>Email address</label><input id="refEmail" type="email" autocomplete="email" placeholder="name@example.com"></div>
+        <div class="field"><label>Mobile number</label><input id="refPhone" type="tel" autocomplete="tel" placeholder="9876543210" inputmode="tel"></div>
         <div class="field"><label>Designation</label><select id="refDesignation"><option value="Associate">Associate</option><option>Sales Executive</option><option>Senior Sales Executive</option><option>Team Leader</option><option>Sales Manager</option><option>Other</option></select></div>
-        <div class="field"><label>Sponsor's 6-digit Referral ID</label><input id="sponsorReferralId" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Referral ID of the person who invited you" required></div>
-        <div class="field"><label>Create password (minimum 8 characters)</label><input id="refRegisterPassword" type="password" minlength="8" autocomplete="new-password" required></div>
+        <div class="field"><label>Sponsor's 6-digit Referral ID</label><input id="sponsorReferralId" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Referral ID of the person who invited you"></div>
+        <div class="field"><label>Create password (minimum 8 characters)</label><input id="refRegisterPassword" type="password" minlength="8" autocomplete="new-password"></div>
       </div>
       <div class="actions"><button id="refSubmit" type="submit">Login</button></div>
     </form>
@@ -684,17 +684,27 @@ $('referralForm').addEventListener('submit',async e=>{
  authBusy=true;$('refSubmit').disabled=true;
  try{
   if(referralMode==='login'){
-   const result=await referralApi({action:'login',email_or_referral_id:($('refLoginId')?.value??'').trim(),password:($('refLoginPassword')?.value??'')});
+   const loginKey=($('refLoginId')?.value??'').trim();
+   const loginPassword=$('refLoginPassword')?.value??'';
+   if(!loginKey)throw new Error('Referral ID, मोबाइल नंबर या Email भरें।');
+   if(loginPassword.length<8)throw new Error('Password कम से कम 8 characters का होना चाहिए।');
+   const result=await referralApi({action:'login',email_or_referral_id:loginKey,password:loginPassword});
    if(!sb)throw new Error('Supabase connection तैयार नहीं है। Refresh करें।');
    const {error}=await sb.auth.setSession({access_token:result.session.access_token,refresh_token:result.session.refresh_token});
    if(error)throw error;
    await load(result.user);
   }else{
+   const fullName=($('refFullName')?.value??'').trim();
    const email=($('refEmail')?.value??'').trim().toLowerCase();
    const phone=($('refPhone')?.value??'').trim().replace(/[\s()-]/g,'');
+   const sponsorId=($('sponsorReferralId')?.value??'').trim();
+   const registerPassword=$('refRegisterPassword')?.value??'';
+   if(!fullName)throw new Error('Full name भरें।');
    if(!email||!/^\S+@\S+\.\S+$/.test(email))throw new Error('Valid email address भरें।');
    if(!/^\+?\d{10,15}$/.test(phone))throw new Error('सही मोबाइल नंबर भरें।');
-   const result=await referralApi({action:'register',full_name:($('refFullName')?.value??'').trim(),email,phone,designation:($('refDesignation')?.value??''),sponsor_referral_id:($('sponsorReferralId')?.value??'').trim(),password:($('refRegisterPassword')?.value??'')});
+   if(!/^\d{6}$/.test(sponsorId))throw new Error('Sponsor का 6-digit Referral ID भरें।');
+   if(registerPassword.length<8)throw new Error('Password कम से कम 8 characters का होना चाहिए।');
+   const result=await referralApi({action:'register',full_name:fullName,email,phone,designation:($('refDesignation')?.value??''),sponsor_referral_id:sponsorId,password:registerPassword});
    $('referralForm').reset();
    setReferralMode('login');
    referralMessage('Registration सफल! आपका Referral ID: '+result.referral_id+'। इसे सुरक्षित रखें। Login के लिए Referral ID, मोबाइल नंबर या Email और Password इस्तेमाल करें। Main Admin approval के बाद CRM access मिलेगा।');
