@@ -481,11 +481,11 @@ body.referral-register #legacyLogin{display:none!important}
     <div class="tabs" style="margin:10px 0">
       <button type="button" id="refLoginTab" onclick="setReferralMode('login')">Referral Login</button>
       <button type="button" class="secondary" id="refRegisterTab" onclick="setReferralMode('register')">Register</button>
-      <button type="button" class="secondary" onclick="showLegacyLogin()">Old Email Login</button>
+      
     </div>
     <form id="referralForm" class="hidden">
       <div id="refLoginFields">
-        <div class="field"><label>Email address or Referral ID</label><input id="refLoginId" type="text" autocomplete="username" placeholder="name@example.com or 123456"></div>
+        <div class="field"><label>Referral ID / Mobile Number / Email</label><input id="refLoginId" type="text" autocomplete="username" placeholder="6-digit ID, mobile number or email" required></div>
         <div class="field"><label>Password</label><input id="refLoginPassword" type="password" minlength="8" autocomplete="current-password"></div>
       </div>
       <div id="refRegisterFields" class="hidden">
@@ -638,8 +638,6 @@ function fmtDate(d){return d?escapeHTML(d):'—'}
 function normStatus(s){if(s==='Contacted')return 'Connected';return STATUSES.includes(s)?s:'New'}
 
 let referralMode='login';
-let pendingReferralPhone='';
-let loginOtpMode=false;
 function referralMessage(text,isError=false){
  const box=$('refMsg');box.textContent=text;box.classList.remove('hidden','err');if(isError)box.classList.add('err');
 }
@@ -651,7 +649,6 @@ function setReferralMode(next){
  $('legacyLogin').style.display='';
  $('refLoginFields').classList.toggle('hidden',next!=='login');
  $('refRegisterFields').classList.toggle('hidden',next!=='register');
- $('otpFields')?.classList.add('hidden');$('verifyOtpBtn')?.classList.add('hidden');
  $('refSubmit').classList.remove('hidden');$('refSubmit').textContent=next==='login'?'Login':'Create Account';
  $('refLoginTab').classList.toggle('secondary',next!=='login');
  $('refRegisterTab').classList.toggle('secondary',next!=='register');
@@ -694,11 +691,11 @@ $('referralForm').addEventListener('submit',async e=>{
    await load(result.user);
   }else{
    const email=($('refEmail')?.value??'').trim().toLowerCase();
-   const phone=($('refPhone')?.value??'').trim().replace(/[\\s()-]/g,'');
-   if(!email||!/^\\S+@\\S+\\.\\S+$/.test(email))throw new Error('Valid email address भरें।');
-   if(!/^\\+?\\d{10,15}$/.test(phone))throw new Error('सही मोबाइल नंबर भरें।');
+   const phone=($('refPhone')?.value??'').trim().replace(/[\s()-]/g,'');
+   if(!email||!/^\S+@\S+\.\S+$/.test(email))throw new Error('Valid email address भरें।');
+   if(!/^\\+?\d{10,15}$/.test(phone))throw new Error('सही मोबाइल नंबर भरें।');
    const result=await referralApi({action:'register',full_name:($('refFullName')?.value??'').trim(),email,phone,designation:($('refDesignation')?.value??''),sponsor_referral_id:($('sponsorReferralId')?.value??'').trim(),password:($('refRegisterPassword')?.value??'')});
-   referralMessage('Registration सफल! आपका Referral ID: '+result.referral_id+'। Login के लिए अपना Email और Password इस्तेमाल करें। Main Admin approval के बाद access मिलेगा। SMS OTP की जरूरत नहीं है।');
+   referralMessage('Registration सफल! आपका Referral ID: '+result.referral_id+'। Login के लिए Referral ID, मोबाइल नंबर या Email और Password इस्तेमाल करें। Main Admin approval के बाद access मिलेगा।');
    $('referralForm').reset();
    setReferralMode('login');
   }
@@ -720,7 +717,7 @@ function toggleMode(){
 
 async function init(){
  setTimeout(()=>$('splash')?.classList.add('hide'),1800);
- showLogin();if(new URLSearchParams(location.search).has('join'))setReferralMode('register');else showLegacyLogin();setStatus('Loading CRM...');
+ showLogin();if(new URLSearchParams(location.search).has('join'))setReferralMode('register');else setReferralMode('login');setStatus('Loading CRM...');
  try{
   await ensureSupabaseLibrary();
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
