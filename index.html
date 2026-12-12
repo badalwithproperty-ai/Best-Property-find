@@ -1304,20 +1304,29 @@ let waCaptureFiles=[],waCaptureResults=[];
 function renderWaCaptureResults(){
  const box=$('waCaptureResults');if(!box)return;
  if(!waCaptureResults.length){box.innerHTML='';return}
- box.innerHTML='<div class="panel" style="margin-top:12px"><div class="pagehead"><div><h3>Extracted WhatsApp Leads · '+waCaptureResults.length+'</h3><p class="muted">सिर्फ नाम और मोबाइल नंबर दिखेंगे। Duplicate नंबर सेव नहीं होंगे।</p></div><button type="button" class="secondary" id="waClearResults">Clear</button></div><div class="tablewrap"><table><thead><tr><th>Save</th><th>Name</th><th>Mobile Number</th></tr></thead><tbody>'+waCaptureResults.map((x,i)=>'<tr><td><input type="checkbox" data-wa-save="'+i+'" '+(!x.duplicate?'checked':'')+' '+(x.duplicate?'disabled':'')+'></td><td><input data-wa-name="'+i+'" value="'+escapeHTML(x.name)+'" placeholder="Name (optional)"></td><td><input data-wa-phone="'+i+'" value="'+escapeHTML(x.phone)+'" inputmode="tel"></td></tr>').join('')+'</tbody></table></div><button type="button" id="waSaveLeads" style="margin-top:12px">Save Selected Leads</button></div>';
+ box.innerHTML='<div class="panel" style="margin-top:12px"><div class="pagehead"><div><h3>Extracted WhatsApp Leads · '+waCaptureResults.length+'</h3><p class="muted">नाम, नंबर, बजट, पता, विजिट और उपलब्ध संदेश जाँचकर सेव करें। Duplicate नंबर सेव नहीं होंगे। OCR में जो जानकारी साफ न पढ़े, उसे यहाँ सुधारें।</p></div><button type="button" class="secondary" id="waClearResults">Clear</button></div><div class="tablewrap"><table style="min-width:1050px"><thead><tr><th>Save</th><th>Name</th><th>Mobile</th><th>Budget</th><th>Address / Location</th><th>Visit date / days</th><th>Requirement</th><th>Other details</th></tr></thead><tbody>'+waCaptureResults.map((x,i)=>'<tr><td><input type="checkbox" data-wa-save="'+i+'" '+(!x.duplicate?'checked':'')+' '+(x.duplicate?'disabled':'')+'></td><td><input data-wa-name="'+i+'" value="'+escapeHTML(x.name||'')+'" placeholder="Name"></td><td><input data-wa-phone="'+i+'" value="'+escapeHTML(x.phone||'')+'" inputmode="tel"></td><td><input data-wa-budget="'+i+'" value="'+escapeHTML(x.budget||'')+'" placeholder="Budget"></td><td><input data-wa-location="'+i+'" value="'+escapeHTML(x.location||'')+'" placeholder="Full address"></td><td><input data-wa-visit="'+i+'" value="'+escapeHTML(x.followUpDate||'')+'" placeholder="Visit date / days"></td><td><input data-wa-requirement="'+i+'" value="'+escapeHTML(x.requirement||'')+'" placeholder="Property requirement"></td><td><textarea data-wa-notes="'+i+'" rows="2" placeholder="Other OCR details">'+escapeHTML(x.notes||x.rawText||'')+'</textarea></td></tr>').join('')+'</tbody></table></div><button type="button" id="waSaveLeads" style="margin-top:12px">Save Selected Leads</button></div>';
  $('waClearResults').onclick=()=>{waCaptureResults=[];renderWaCaptureResults()};
  $('waSaveLeads').onclick=saveWhatsAppExtractedLeads;
 }
 function extractWhatsAppFields(text){
- const lines=String(text||'').split(/\r?\n/).map(x=>x.replace(/[|•]/g,' ').trim()).filter(Boolean);
- const phoneMatches=[...String(text||'').matchAll(/(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g)].map(m=>m[0].replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')).filter(x=>/^[6-9]\d{9}$/.test(x));
+ const raw=String(text||'');
+ const lines=raw.split(/\r?\n/).map(x=>x.replace(/[|•]/g,' ').trim()).filter(Boolean);
+ const phoneMatches=[...raw.matchAll(/(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g)].map(m=>m[0].replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')).filter(x=>/^[6-9]\d{9}$/.test(x));
  const phone=[...new Set(phoneMatches)][0]||'';
  const clean=lines.map(x=>x.replace(/^\[?\d{1,2}[/:.-]\d{1,2}[/:.-]\d{2,4},?\s*\d{1,2}:\d{2}(?:\s*[ap]m)?\]?\s*/i,'').trim());
- const nameLine=clean.find(x=>x.length>=2&&x.length<=35&&/[A-Za-z]/.test(x)&&!/[0-9]/.test(x)&&/^[A-Za-z][A-Za-z .'-]*$/.test(x)&&! /whatsapp|today|yesterday|typing|online|last seen|messages|end-to-end|https?:|you:/i.test(x));
- let name=nameLine||'';
- if(name.includes(':'))name=name.split(':')[0].trim();
+ const get=(patterns)=>{
+  for(const line of clean){for(const re of patterns){const m=line.match(re);if(m&&m[1])return m[1].trim().replace(/^[-:–\s]+|[-\s]+$/g,'')}}
+  return '';
+ };
+ const nameLine=clean.find(x=>x.length>=2&&x.length<=45&&/[A-Za-z]/.test(x)&&!/[0-9]/.test(x)&&/^[A-Za-z][A-Za-z .'-]*$/.test(x)&&! /whatsapp|today|yesterday|typing|online|last seen|messages|end-to-end|https?:|you:/i.test(x));
+ let name=get([/^(?:name|customer|client)\s*[:=-]\s*(.+)$/i])||nameLine||'';
  if(/^(you|me|customer|unknown)$/i.test(name))name='';
- return {name,phone};
+ const budget=get([/^(?:budget|बजट|price range|investment)\s*[:=-]?\s*(.+)$/i,/\b(?:budget|बजट)\s*[:=-]?\s*(.+)$/i]);
+ const location=get([/^(?:address|location|site location|पता|लोकेशन)\s*[:=-]\s*(.+)$/i,/\b(?:address|location|पता)\s*[:=-]\s*(.+)$/i]);
+ const followUpDate=get([/^(?:visit date|site visit|visit|when to visit|कब विजिट|विजिट डेट|दिन)\s*[:=-]\s*(.+)$/i,/\b(?:visit|विजिट)\s*(?:date|on|दिन)?\s*[:=-]?\s*(.+)$/i]);
+ const requirement=get([/^(?:requirement|property|plot|flat|project|रुचि)\s*[:=-]\s*(.+)$/i]);
+ const notes=clean.filter(x=>x.length>2&&!phoneMatches.some(p=>x.replace(/\D/g,'').includes(p))).join('\n').slice(0,1800);
+ return {name,phone,budget,location,followUpDate,requirement,notes,rawText:raw.slice(0,3000)};
 }
 async function loadTesseract(){
  if(window.Tesseract)return window.Tesseract;
@@ -1332,7 +1341,7 @@ async function processWhatsAppScreenshots(files){
  if(valid.length!==files.length)alert('कुछ non-image files छोड़ दी गई हैं।');
  const progress=$('waCaptureProgress');progress.textContent='OCR library तैयार हो रही है…';
  try{
-  const T=await loadTesseract();const worker=await T.createWorker('eng');
+  const T=await loadTesseract();const worker=await T.createWorker('eng+hin');
   for(let i=0;i<valid.length;i++){
    progress.textContent='Reading screenshot '+(i+1)+' / '+valid.length+'…';
    try{
@@ -1360,9 +1369,8 @@ async function saveWhatsAppExtractedLeads(){
   return digits;
  };
  const rows=selected.map(i=>{
-  const nameEl=document.querySelector('[data-wa-name="'+i+'"]');
-  const phoneEl=document.querySelector('[data-wa-phone="'+i+'"]');
-  return {i,name:(nameEl?.value||'').trim(),phone:normalizeIndianPhone(phoneEl?.value)};
+  const val=key=>document.querySelector('[data-wa-'+key+'="'+i+'"]')?.value?.trim()||'';
+  return {i,name:val('name'),phone:normalizeIndianPhone(val('phone')),budget:val('budget'),location:val('location'),followUpDate:val('visit'),requirement:val('requirement'),notes:val('notes')};
  });
  const valid=rows.filter(x=>/^[6-9]\d{9}$/.test(x.phone));
  const invalid=rows.length-valid.length;
@@ -1378,7 +1386,7 @@ async function saveWhatsAppExtractedLeads(){
  });
  if(!unique.length){alert('चुने गए सभी मोबाइल नंबर पहले से Leads में मौजूद हैं।');return}
  const now=new Date().toISOString();
- const payload=unique.map(x=>({workspace_owner_id:workspaceOwnerId||user.id,assigned_to:user.id,assigned_by:user.id,lead_data:{name:x.name||'WhatsApp Lead',phone:x.phone,source:'WhatsApp Screenshot',status:'New',notes:'Captured from WhatsApp screenshot'},updated_at:now}));
+ const payload=unique.map(x=>({workspace_owner_id:workspaceOwnerId||user.id,assigned_to:user.id,assigned_by:user.id,lead_data:{name:x.name||'WhatsApp Lead',phone:x.phone,budget:x.budget,location:x.location,followUpDate:x.followUpDate,requirement:x.requirement,source:'WhatsApp Screenshot',status:'New',notes:x.notes||'Captured from WhatsApp screenshot'},updated_at:now}));
  saveBusy=true;
  const saveBtn=$('waSaveLeads');if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving…'}
  try{
