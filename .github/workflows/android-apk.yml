@@ -53,15 +53,15 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
-          grep -q "package: name='com.teamwork.crm.v113'" /tmp/apk-badging.txt
+          grep -q "package: name='com.teamwork.crm.v114'" /tmp/apk-badging.txt
           grep -q "application: label='TEAM WORK CRM'" /tmp/apk-badging.txt
           echo "Debug-signed APK build and package validation passed."
       - name: Publish TEAM WORK CRM APK download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: team-work-crm-v1.1.3
-          name: TEAM WORK CRM Android App v1.1.3
-          body: TEAM WORK CRM Android APK v1.1.3. This parallel-install build uses a separate Android package ID; existing app is not replaced. Cloud CRM data remains in Supabase.
+          tag_name: team-work-crm-v1.1.4
+          name: TEAM WORK CRM Android App v1.1.4
+          body: TEAM WORK CRM Android APK v1.1.4. This parallel-install build uses a separate Android package ID; existing app is not replaced. Cloud CRM data remains in Supabase.
           make_latest: true
           files: android-app/app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
