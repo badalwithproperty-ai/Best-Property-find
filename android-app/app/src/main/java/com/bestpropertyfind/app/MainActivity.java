@@ -8,6 +8,8 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.content.ActivityNotFoundException;
 import android.webkit.WebSettings;
 import android.view.ViewGroup;
 import android.view.KeyEvent;
@@ -29,7 +31,16 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         // Android's Storage Access Framework returns content:// URIs for user-selected images.
         settings.setAllowContentAccess(true);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleExternalUrl(url);
+            }
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleExternalUrl(request.getUrl().toString());
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -54,6 +65,41 @@ public class MainActivity extends Activity {
         setContentView(webView);
         if (savedInstanceState == null) webView.loadUrl(CRM_URL);
         else webView.restoreState(savedInstanceState);
+    }
+
+    private boolean handleExternalUrl(String rawUrl) {
+        if (rawUrl == null) return false;
+        try {
+            Uri uri = Uri.parse(rawUrl);
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+            Intent intent = null;
+            if ("tel".equals(scheme)) {
+                intent = new Intent(Intent.ACTION_DIAL, uri);
+            } else if ("sms".equals(scheme) || "smsto".equals(scheme) || "mailto".equals(scheme)) {
+                intent = new Intent(Intent.ACTION_SENDTO, uri);
+            } else if ("whatsapp".equals(scheme)) {
+                intent = new Intent(Intent.ACTION_VIEW, uri);
+            } else if ("intent".equals(scheme)) {
+                try { intent = Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME); }
+                catch (Exception ignored) { return true; }
+            } else if ("https".equals(scheme) || "http".equals(scheme)) {
+                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+                if (host.equals("wa.me") || host.equals("whatsapp.com") || host.endsWith(".whatsapp.com")) {
+                    intent = new Intent(Intent.ACTION_VIEW, uri);
+                } else return false;
+            } else return false;
+
+            if (intent != null) {
+                try { startActivity(intent); }
+                catch (ActivityNotFoundException noHandler) {
+                    if ("https".equals(scheme) || "http".equals(scheme))
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    else if ("tel".equals(scheme))
+                        startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + uri.getSchemeSpecificPart())));
+                }
+            }
+            return true;
+        } catch (Exception error) { return true; }
     }
 
     @Override
