@@ -6,15 +6,15 @@ def signingKeyAlias = System.getenv('TEAMWORK_KEY_ALIAS')
 def signingKeyPassword = System.getenv('TEAMWORK_KEY_PASSWORD')
 
 android {
-    namespace 'com.bestpropertyfind.app'
+    namespace 'com.teamwork.crm'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.teamwork.crm.v115'
+        applicationId 'com.teamwork.crm'
         minSdk 23
         targetSdk 35
-        versionCode 14
-        versionName '1.1.5'
+        versionCode 15
+        versionName '1.1.6'
     }
 
     signingConfigs {
@@ -30,10 +30,12 @@ android {
 
     buildTypes {
         debug {
-            // Use Android's standard debug key for a no-secrets test build.
             signingConfig signingConfigs.debug
         }
         release {
+            if (!(signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword)) {
+                throw new GradleException('Permanent TEAM WORK signing key is not configured. Add the required GitHub Actions secrets before building a release APK.')
+            }
             signingConfig signingConfigs.stableRelease
             minifyEnabled false
         }
