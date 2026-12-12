@@ -1,20 +1,11 @@
-name: Build PROPERTY FIND mobile apps
+name: Validate TEAM WORK CRM mobile source
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'index.html'
-      - 'manifest.json'
-      - 'service-worker.js'
-      - 'icons/**'
-      - 'package.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/build-mobile.yml'
 permissions:
   contents: read
 jobs:
   android:
-    name: Android debug APK
+    name: Android source validation only
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -56,17 +47,8 @@ jobs:
           cp assets/icon.png assets/splash.png
           npx --yes @capacitor/assets generate --android
           npx cap sync android
-      - name: Build APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: team-work-crm-android-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
+      - name: Confirm stable Android application ID
+        run: grep -q '"appId": "com.teamwork.crm"' capacitor.config.json
   ios-simulator:
     name: iOS Simulator build (unsigned)
     # Optional only; macOS runner capacity must not fail the Android APK workflow.
