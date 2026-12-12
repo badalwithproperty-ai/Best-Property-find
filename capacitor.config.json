@@ -1,6 +1,6 @@
 {
-  "appId": "com.propertyfind.crm",
-  "appName": "Team Work CRM",
+  "appId": "com.teamwork.crm",
+  "appName": "TEAM WORK CRM",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
