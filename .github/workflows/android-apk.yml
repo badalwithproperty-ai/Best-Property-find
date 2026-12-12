@@ -59,9 +59,9 @@ jobs:
       - name: Publish TEAM WORK CRM APK download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: team-work-crm-v1.1.1
-          name: TEAM WORK CRM Android App v1.1.1
-          body: TEAM WORK CRM Android APK v1.1.1. This temporary debug-signed build may require uninstalling an older app before installation. Cloud CRM data remains in Supabase.
+          tag_name: team-work-crm-v1.1.2
+          name: TEAM WORK CRM Android App v1.1.2
+          body: TEAM WORK CRM Android APK v1.1.2. This temporary debug-signed build may require uninstalling an older app before installation. Cloud CRM data remains in Supabase.
           make_latest: true
           files: android-app/app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
