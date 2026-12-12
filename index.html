@@ -1271,7 +1271,7 @@ if(page==='followups'){
   const leads=db.customers.filter(x=>{
    const matchesSearch=!q||[x.name,x.phone,x.location,x.requirement,x.associate].join(' ').toLowerCase().includes(q);
    const status=normStatus(x.status),followDate=String(x.followUpDate||'').slice(0,10);
-   const matchesFilter=filter==='All'||(filter==='Sunday'?followDate===nextSunday():filter==='Next Week'?(followDate>=weekRange[0]&&followDate<=weekRange[1]):status===filter);
+   const eligibleForFollowUp=!['Converted','Lost','Not Interested'].includes(status);\n   const matchesFilter=filter==='All'||(filter==='Sunday'?(eligibleForFollowUp&&followDate===nextSunday()):filter==='Next Week'?(eligibleForFollowUp&&followDate>=weekRange[0]&&followDate<=weekRange[1]):status===filter);
    return matchesSearch&&matchesFilter;
   });
   const converted=db.customers.filter(x=>normStatus(x.status)==='Converted').length;
@@ -1519,7 +1519,7 @@ function editRecord(kind,id){
   if(kind==='activities')values.count=Number(values.count||1);
   if(kind==='customers'){
    if(!isWorkspaceOwner){delete values.saleAmount;delete values.soldSize;delete values.saleDate;}
-   values.status=normStatus(values.status||old.status);
+   values.status=normStatus(values.status||old.status);\n   // Not Interested leads are not scheduled follow-ups.\n   if(values.status==='Not Interested'){values.followUpDate='';values.followUpTime='';}
    // पुराने follow-up fields को न मिटाएँ यदि form में कोई field खाली छोड़ी गई हो।
   }
   if(id)Object.assign(old,values);
