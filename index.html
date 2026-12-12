@@ -1712,24 +1712,45 @@ async function enableNotifications(){
  }catch(e){alert('Notification error: '+e.message)}
 }
 const notifiedFollowups=new Set();
+function getReminderStorageKey(){
+ return 'twcrm_notified_followups_'+String(user&&user.id||'guest');
+}
+function loadNotifiedFollowups(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(getReminderStorageKey())||'[]');
+  if(Array.isArray(saved))saved.forEach(k=>notifiedFollowups.add(String(k)));
+ }catch(e){console.warn('Could not read saved follow-up reminders',e)}
+}
+function rememberNotifiedFollowup(key){
+ notifiedFollowups.add(key);
+ try{
+  // Persist per signed-in user so the same due reminder is not repeated on every login/reload.
+  const values=Array.from(notifiedFollowups).slice(-500);
+  localStorage.setItem(getReminderStorageKey(),JSON.stringify(values));
+ }catch(e){console.warn('Could not persist follow-up reminder state',e)}
+}
 function checkFollowupNotifications(){
  if(!user)return;
+ loadNotifiedFollowups();
  const now=new Date();
  db.customers.forEach(x=>{
-  if(!x.followUpDate||!x.followUpTime||['Converted','Lost'].includes(normStatus(x.status)))return;
+  if(!x.followUpDate||!x.followUpTime||['Converted','Lost','Not Interested'].includes(normStatus(x.status)))return;
   const when=new Date(x.followUpDate+'T'+x.followUpTime);
   if(Number.isNaN(when.getTime()))return;
   const alertAt=new Date(when.getTime()-2*60*1000);
   const key=String(x.id)+'|'+x.followUpDate+'|'+x.followUpTime;
   if(now>=alertAt&&now<=new Date(when.getTime()+24*60*60*1000)&&!notifiedFollowups.has(key)){
+   // Mark first to avoid duplicate alerts from concurrent timer/login checks.
+   rememberNotifiedFollowup(key);
    const body='अब कॉल करने की तैयारी करें: '+(x.name||'Customer')+' · '+(x.phone||'Phone नहीं')+' · कॉल का समय '+x.followUpTime+' · तारीख '+x.followUpDate;
    let sent=false;
    if('Notification' in window&&Notification.permission==='granted'){
-    try{const n=new Notification('🔔 2 मिनट में Follow-up Call',{body,tag:'followup-'+key,requireInteraction:true});n.onclick=()=>{window.focus();goPage('followups');n.close()};sent=true}catch(e){console.warn(e)}
+    try{const n=new Notification('🔔 Follow-up Call Reminder',{body,tag:'followup-'+key,requireInteraction:true});n.onclick=()=>{window.focus();goPage('followups');n.close()};sent=true}catch(e){console.warn(e)}
    }
-   playReminderBell();
-   if(!sent&&document.visibilityState==='visible')alert('🔔 FOLLOW-UP REMINDER\n'+body);
-   notifiedFollowups.add(key);
+   if(!sent&&document.visibilityState==='visible'){
+    playReminderBell();
+    alert('🔔 FOLLOW-UP REMINDER\\n'+body);
+   }
   }
  });
 }
