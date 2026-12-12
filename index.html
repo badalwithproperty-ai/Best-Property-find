@@ -826,6 +826,7 @@ function setupWorkspaceRealtime(){
 
 async function load(authUser){
  if(!sb||!authUser||loading)return;
+ const restorePage=(user&&user.id===authUser.id&&RESTORABLE_PAGES.includes(page))?page:'dashboard';
  loading=true;user=authUser;currentProfile=authUser;workspaceOwnerId=authUser.id;isWorkspaceOwner=false;isTeamLeader=false;isCoAdmin=false;teamMembers=[];setStatus('Connecting to cloud...');
  try{
   const meta=authUser.user_metadata||{};
@@ -915,7 +916,7 @@ async function load(authUser){
   db={customers:secureCustomers,inventory:Array.isArray(saved.inventory)?saved.inventory:[],associates:Array.isArray(saved.associates)?saved.associates:[],activities:Array.isArray(saved.activities)?saved.activities:[],projects:Array.isArray(saved.projects)?saved.projects:[],tasks:Array.isArray(saved.tasks)?saved.tasks:[],attendance:Array.isArray(saved.attendance)?saved.attendance:[]};
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('out').classList.remove('hidden');
   $('welcome').textContent='Workspace · '+(authUser.email||'')+(isWorkspaceOwner?' · Main Admin':isCoAdmin?' · Co-Admin':' · Associate');
-  setStatus('Cloud connected');page='dashboard';try{localStorage.setItem('twcrm_last_page','dashboard')}catch(_){}const menuPanel=$('menuPanel');if(menuPanel){menuPanel.classList.add('hidden');document.body.classList.remove('more-open')}ensureTwcrmHistory();setupWorkspaceRealtime();render();setBottomNav('dashboard');maybeAutoCheckIn();
+  setStatus('Cloud connected');page=restorePage;try{localStorage.setItem('twcrm_last_page',page)}catch(_){}const menuPanel=$('menuPanel');if(menuPanel){menuPanel.classList.add('hidden');document.body.classList.remove('more-open')}ensureTwcrmHistory();setupWorkspaceRealtime();render();setBottomNav('dashboard');maybeAutoCheckIn();
   if(localStorage.getItem('twcrm_lock_enabled')==='1'&&localStorage.getItem('twcrm_lock_pin'))lockApp();
  }catch(err){
   user=null;currentProfile=null;setStatus('Database error');$('app').classList.add('hidden');$('auth').classList.remove('hidden');$('out').classList.add('hidden');
@@ -939,7 +940,12 @@ async function save(){
    const {error:leadError}=await sb.from('team_leads').upsert(payload,{onConflict:'id'});
    if(leadError)throw leadError;
   }
-  setStatus('Cloud synced');render();return true;
+  let sheetNote='';
+  if(workspaceExtras.googleSheetsWebhookUrl&&workspaceExtras.googleSheetsToken){
+   try{await syncLeadsToGoogleSheet(false);sheetNote=' · Google Sheets backup sent'}
+   catch(sheetError){sheetNote=' · Sheets backup pending (check Settings)';console.warn('Google Sheets backup failed',sheetError)}
+  }
+  setStatus('Cloud synced'+sheetNote);render();return true;
  }catch(err){setStatus('Save failed');alert('Cloud save failed: '+err.message);return false}
  finally{saveBusy=false}
 }
@@ -1252,6 +1258,11 @@ if(page==='followups'){
    '<button onclick="backup()">Download JSON Backup</button>'+
    '<button class="secondary" onclick="exportAllCSV()">Export all data (CSV)</button></div>'+
    '<p>CSV फ़ाइल Excel में खुलती है। हर module की CSV अलग डाउनलोड करें।</p>'+
+   '<section class="card"><h3>Google Sheets · Automatic Lead Backup</h3><p class="muted">Supabase मुख्य CRM database रहेगा। यहाँ Google Apps Script Web App URL और वही Secret डालने पर हर cloud save के बाद सभी Leads की sheet copy update होगी।</p>'+
+   '<div class="field"><label for="googleSheetsWebhookUrl">Google Apps Script Web App URL</label><input id="googleSheetsWebhookUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="'+escapeHTML(workspaceExtras.googleSheetsWebhookUrl||'')+'"></div>'+
+   '<div class="field"><label for="googleSheetsToken">Backup Secret</label><input id="googleSheetsToken" type="password" autocomplete="off" placeholder="Same secret as Apps Script" value="'+escapeHTML(workspaceExtras.googleSheetsToken||'')+'"></div>'+
+   '<div class="actions"><button onclick="saveGoogleSheetsSettings()">Save Sheet Settings</button><button class="secondary" onclick="syncLeadsToGoogleSheet(true)">Sync Leads Now</button></div>'+
+   '<p id="googleSheetsStatus" class="muted">Not connected until the Web App URL and Secret are saved.</p><p class="setting-note">One-time setup: deploy the supplied google-sheets/Code.gs script as a Google Apps Script Web App, then paste its URL and secret here. Never share the Web App URL or secret publicly.</p></section>'+
    '<div class="field"><label>Import CSV into</label><select id="importKind">'+
    '<option value="customers">Customers & Leads</option><option value="inventory">Inventory</option>'+
    '<option value="associates">Associates</option><option value="activities">Calls & Activities</option></select></div>'+
@@ -1554,6 +1565,29 @@ async function removeTeamMember(uid){
  const {error}=await sb.from('workspace_members').delete().eq('workspace_owner_id',user.id).eq('member_user_id',uid);
  if(error){alert('Remove failed: '+error.message);return}await load(user);
 }
+
+async function saveGoogleSheetsSettings(){
+ const url=String($('googleSheetsWebhookUrl')?.value||'').trim();
+ const token=String($('googleSheetsToken')?.value||'').trim();
+ if(url&&!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){alert('Google Apps Script का सही Web App URL /exec पर खत्म होना चाहिए।');return}
+ if(Boolean(url)!==Boolean(token)){alert('Web App URL और Secret दोनों भरें।');return}
+ workspaceExtras.googleSheetsWebhookUrl=url;
+ workspaceExtras.googleSheetsToken=token;
+ const ok=await save();
+ if(ok&&$('googleSheetsStatus'))$('googleSheetsStatus').textContent=url?'Settings saved. अगली cloud save पर Leads sync होंगी।':'Google Sheets backup disconnected.';
+}
+async function syncLeadsToGoogleSheet(showAlert=true){
+ const url=String(workspaceExtras.googleSheetsWebhookUrl||'').trim();
+ const token=String(workspaceExtras.googleSheetsToken||'').trim();
+ if(!url||!token){if(showAlert)alert('पहले Backup & Data में Google Sheets Web App URL और Secret सेव करें।');return false}
+ const leads=(db.customers||[]).map(x=>({...x}));
+ const response=await fetch(url,{method:'POST',mode:'no-cors',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:token,leads:leads,workspace:'TEAM WORK CRM',syncedAt:new Date().toISOString()})});
+ // no-cors responses are opaque by browser design; a resolved fetch confirms dispatch, not Google-side processing.
+ if(showAlert)alert('Google Sheets sync request भेज दी गई। Google Sheet में Last Synced और lead rows verify करें।');
+ if($('googleSheetsStatus'))$('googleSheetsStatus').textContent='Sync request sent · '+leads.length+' leads · '+new Date().toLocaleString();
+ return true;
+}
+
 function backup(){
  try{
   const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
