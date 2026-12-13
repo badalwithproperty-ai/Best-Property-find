@@ -1331,8 +1331,8 @@ function renderWaCaptureResults(){
 function extractWhatsAppFields(text){
  const raw=String(text||'');
  const lines=raw.split(/\r?\n/).map(x=>x.replace(/[|•]/g,' ').trim()).filter(Boolean);
- const phoneMatches=[...raw.matchAll(/(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g)].map(m=>m[0].replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')).filter(x=>/^[6-9]\d{9}$/.test(x));
- const phone=[...new Set(phoneMatches)][0]||'';
+  const phoneMatches=[...raw.matchAll(/(?:\+?91|0091)[\s().-]*[6-9]\d{4}[\s().-]?\d{5}\b|(?<!\d)[6-9]\d{4}[\s().-]?\d{5}\b/g)].map(m=>{const d=m[0].replace(/\D/g,'');const local=d.startsWith('0091')?d.slice(4):d.startsWith('91')&&d.length===12?d.slice(2):d.length===10?d:'';return /^[6-9]\d{9}$/.test(local)?(d.length===12||d.startsWith('0091')?'+91'+local:local):'';}).filter(Boolean);
+  const phone=[...new Set(phoneMatches)][0]||'';
  const clean=lines.map(x=>x.replace(/^\[?\d{1,2}[/:.-]\d{1,2}[/:.-]\d{2,4},?\s*\d{1,2}:\d{2}(?:\s*[ap]m)?\]?\s*/i,'').trim());
  const get=(patterns)=>{
   for(const line of clean){for(const re of patterns){const m=line.match(re);if(m&&m[1])return m[1].trim().replace(/^[-:–\s]+|[-\s]+$/g,'')}}
