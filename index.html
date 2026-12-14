@@ -1205,10 +1205,10 @@ if(page==='followups'){
    .slice().sort((a,b)=>(a.followUpDate||'').localeCompare(b.followUpDate||'')||(a.followUpTime||'').localeCompare(b.followUpTime||''));
   c.innerHTML='<div class="pagehead"><h2>Follow-up Reminders <small class="muted">('+list.length+' Total)</small></h2><button onclick="goPage(\'customers\')">Manage Leads</button></div>'+
    '<p class="muted">हर ग्राहक के लिए तारीख और समय दर्ज करें। Notification ON होने पर कॉल से 2 मिनट पहले स्क्रीन पर alert और bell sound मिलेगा।</p>'+
-   tbl(['S. No.','Customer','Phone','Status','Date','Time','Notes'],list.map((x,i)=>{
+   tbl(['S. No.','Customer','Phone','Address / Location','Status','Date','Time','Notes'],list.map((x,i)=>{
     const late=x.followUpDate<today();
     return '<tr><td><b>'+(i+1)+'</b></td><td>'+escapeHTML(x.name)+'</td><td>'+escapeHTML(x.phone)+
-    '</td><td>'+escapeHTML(normStatus(x.status))+'</td><td class="'+(late?'overdue':'')+'">'+fmtDate(x.followUpDate)+(late?' · Overdue':'')+
+    '</td><td>'+escapeHTML(x.location||x.address||'—')+'</td><td>'+escapeHTML(normStatus(x.status))+'</td><td class="'+(late?'overdue':'')+'">'+fmtDate(x.followUpDate)+(late?' · Overdue':'')+
     '</td><td>'+escapeHTML(x.followUpTime||'—')+'</td><td>'+escapeHTML(x.followUpNotes||'')+
     '</td></tr>';
    }).join(''));
