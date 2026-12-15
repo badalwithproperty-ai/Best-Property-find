@@ -1548,7 +1548,7 @@ function editRecord(kind,id){
   if(kind==='customers'){
    const isNew=!id;
    const leadId=isNew?(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)):old.id;
-   const previous=isNew?null:{...old};
+   const leadPreviousSnapshot=isNew?null:{...old};
    const assignedId=values.assignedTo||old.assignedTo||old._assignedTo||user.id;
    const member=(teamMembers||[]).find(m=>String(m.member_user_id)===String(assignedId));
    const assignedName=String(assignedId)===String(user.id)?'Main Admin / Me':(member?.full_name||member?.name||member?.email||values.associate||'Team Member');
@@ -1580,7 +1580,7 @@ function editRecord(kind,id){
     })
     .catch(err=>{
      if(isNew)db.customers=db.customers.filter(x=>String(x.id)!==String(leadId));
-     else Object.assign(old,previous);
+     else Object.assign(old,leadPreviousSnapshot);
      setStatus('Lead cloud sync failed');
      render();
      alert('Lead तुरंत स्क्रीन पर अपडेट हुआ, लेकिन Cloud save नहीं हुआ: '+(err?.message||String(err))+'। Internet/RLS जाँचकर फिर Save करें।');
