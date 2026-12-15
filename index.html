@@ -1541,6 +1541,48 @@ function editRecord(kind,id){
    const newId=window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
    db[kind].push({id:newId,...values});
   }
+  if(kind==='customers'){
+   const isNew=!id;
+   const leadId=isNew?(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)):old.id;
+   const previous=isNew?null:{...old};
+   const assignedId=values.assignedTo||old.assignedTo||old._assignedTo||user.id;
+   const member=(teamMembers||[]).find(m=>String(m.member_user_id)===String(assignedId));
+   const assignedName=String(assignedId)===String(user.id)?'Main Admin / Me':(member?.full_name||member?.name||member?.email||values.associate||'Team Member');
+   const lead={...(isNew?{}:old),...values,id:leadId,assignedTo:assignedId,_assignedTo:assignedId,associate:assignedName};
+   const payload={
+    workspace_owner_id:workspaceOwnerId||user.id,
+    assigned_to:assignedId,
+    assigned_by:old._assignedBy||user.id,
+    lead_data:Object.fromEntries(Object.entries(lead).filter(([k])=>!['id','assignedTo','_assignedTo','_assignedBy'].includes(k))),
+    updated_at:new Date().toISOString()
+   };
+   if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(leadId))){alert('Lead ID सही नहीं है।');return}
+   const submit=$('recForm')?.querySelector('button[type="submit"]');
+   if(submit){submit.disabled=true;submit.textContent='Saving…'}
+   setStatus('Saving lead…');
+   try{
+    const {data,error}=await sb.from('team_leads').upsert({...payload,id:leadId},{onConflict:'id'}).select('id').maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error('Lead save की पुष्टि नहीं मिली। Permission/RLS जाँचें।');
+    if(isNew)db.customers.push(lead);else Object.assign(old,lead);
+    $('modal').innerHTML='';
+    setStatus('Lead saved · Cloud synced');
+    render();
+    if(workspaceExtras.googleSheetsWebhookUrl&&workspaceExtras.googleSheetsToken){
+     syncLeadsToGoogleSheet(false).catch(err=>console.warn('Background Sheets sync failed',err));
+    }
+   }catch(err){
+    setStatus('Lead save failed');
+    alert('Lead save failed: '+(err?.message||String(err)));
+    if(submit){submit.disabled=false;submit.textContent='Save'}
+   }
+   return;
+  }
+  if(id)Object.assign(old,values);
+  else{
+   const newId=window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
+   db[kind].push({id:newId,...values});
+  }
   $('modal').innerHTML='';
   await save();
  };
