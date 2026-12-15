@@ -1568,23 +1568,30 @@ function editRecord(kind,id){
    if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(leadId))){alert('Lead ID सही नहीं है।');return}
    const submit=$('recForm')?.querySelector('button[type="submit"]');
    if(submit){submit.disabled=true;submit.textContent='Saving…'}
-   setStatus('Saving lead…');
-   try{
-    const {data,error}=await sb.from('team_leads').upsert({...payload,id:leadId},{onConflict:'id'}).select('id').maybeSingle();
-    if(error)throw error;
-    if(!data)throw new Error('Lead save की पुष्टि नहीं मिली। Permission/RLS जाँचें।');
-    if(isNew)db.customers.push(lead);else Object.assign(old,lead);
-    $('modal').innerHTML='';
-    setStatus('Lead saved · Cloud synced');
-    render();
-    if(workspaceExtras.googleSheetsWebhookUrl&&workspaceExtras.googleSheetsToken){
-     syncLeadsToGoogleSheet(false).catch(err=>console.warn('Background Sheets sync failed',err));
-    }
-   }catch(err){
-    setStatus('Lead save failed');
-    alert('Lead save failed: '+(err?.message||String(err)));
-    if(submit){submit.disabled=false;submit.textContent='Save'}
-   }
+   // Optimistic UI: reflect the edit immediately, while Supabase sync runs in the background.
+   const previous=isNew?null:{...old};
+   if(isNew)db.customers.push(lead);else Object.assign(old,lead);
+   $('modal').innerHTML='';
+   setStatus('Updated on screen · Syncing to cloud…');
+   render();
+   saveBusy=true; // Prevent this device's realtime echo from starting a full workspace reload.
+   sb.from('team_leads').upsert({...payload,id:leadId},{onConflict:'id'}).select('id').maybeSingle()
+    .then(({data,error})=>{
+     if(error)throw error;
+     if(!data)throw new Error('Cloud save confirmation was not received.');
+     setStatus('Lead updated · Cloud synced');
+     if(workspaceExtras.googleSheetsWebhookUrl&&workspaceExtras.googleSheetsToken){
+      syncLeadsToGoogleSheet(false).catch(err=>console.warn('Background Sheets sync failed',err));
+     }
+    })
+    .catch(err=>{
+     if(isNew)db.customers=db.customers.filter(x=>String(x.id)!==String(leadId));
+     else Object.assign(old,previous);
+     setStatus('Lead cloud sync failed');
+     render();
+     alert('Lead तुरंत स्क्रीन पर अपडेट हुआ, लेकिन Cloud save नहीं हुआ: '+(err?.message||String(err))+'। Internet/RLS जाँचकर फिर Save करें।');
+    })
+    .finally(()=>{saveBusy=false});
    return;
   }
   if(id)Object.assign(old,values);
