@@ -1152,13 +1152,15 @@ function renderVisitReminderTicker(){
    const offset=(dayNames[day]-todayObj.getDay()+7)%7;
    const date=new Date(todayObj);date.setDate(date.getDate()+offset);
    const dateText=date.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
-   const actionText=action==='call'?'कॉल करें':'Site Visit';
-   items.push({offset,html:'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+(action==='call'?'📞 कॉल करें':'📍 विजिट')+' · '+(offset===0?'आज':offset===1?'कल':day.charAt(0).toUpperCase()+day.slice(1))+'</strong><b>'+escapeHTML(lead.name||'Customer')+'</b><span>· '+escapeHTML(lead.phone||'')+'</span><small>· '+escapeHTML(lead.location||lead.requirement||'')+'</small><small>· '+escapeHTML(dateText)+'</small>'+(lead.associate?'<small>· '+escapeHTML(lead.associate)+'</small>':'')+'</div>'});
+   // Show visit reminders only on the preceding day, so they remain visible all day today.
+   if(action==='visit'&&offset!==1)return;
+   const heading=action==='visit'?'📞 आज कॉल करें · कल विजिट है':(offset===0?'📞 आज कॉल करें':'📞 कॉल करें · '+day.charAt(0).toUpperCase()+day.slice(1));
+   items.push({offset,html:'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+heading+'</strong><b>'+escapeHTML(lead.name||'Customer')+'</b><span>· '+escapeHTML(lead.phone||'')+'</span><small>· '+escapeHTML(lead.location||lead.requirement||'')+'</small><small>· विजिट: '+escapeHTML(dateText)+'</small>'+(lead.associate?'<small>· '+escapeHTML(lead.associate)+'</small>':'')+'</div>'});
   });
  });
  (db.activities||[]).filter(a=>String(a.type||'').toLowerCase()==='site visit'&&a.date&&a.date>=todayDate).forEach(a=>{
   const diff=Math.round((new Date(a.date+'T00:00:00')-todayObj)/86400000);
-  items.push({offset:diff,html:'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+(diff===0?'आज विजिट है':diff===1?'कल विजिट है':'आगामी Site Visit')+'</strong><b>'+escapeHTML(a.customer||'Customer')+'</b><span>· '+escapeHTML(a.date)+'</span>'+(a.notes?'<small>· '+escapeHTML(a.notes)+'</small>':'')+'</div>'});
+  if(diff===1)items.push({offset:diff,html:'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>📞 आज कॉल करें · कल विजिट है</strong><b>'+escapeHTML(a.customer||'Customer')+'</b><span>· '+escapeHTML(a.date)+'</span>'+(a.notes?'<small>· '+escapeHTML(a.notes)+'</small>':'')+'</div>'});
  });
  items.sort((a,b)=>a.offset-b.offset);
  if(!items.length)return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title">📞 CALL & SITE VISIT REMINDERS</div><div class="sales-ticker-empty">क्लाइंट के Notes में Tuesday call / Wednesday visit जैसे दिन लिखें। वही यहाँ अपने-आप दिखेंगे।</div></section>';
