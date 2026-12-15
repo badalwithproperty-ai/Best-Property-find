@@ -33,7 +33,8 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (!(signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword)) {
+            if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') } &&
+                !(signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword)) {
                 throw new GradleException('Permanent TEAM WORK signing key is not configured. Add the required GitHub Actions secrets before building a release APK.')
             }
             signingConfig signingConfigs.stableRelease
