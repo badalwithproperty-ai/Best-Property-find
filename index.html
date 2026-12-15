@@ -1545,11 +1545,6 @@ function editRecord(kind,id){
    if(values.status==='Not Interested'){values.followUpDate='';values.followUpTime='';}
    // पुराने follow-up fields को न मिटाएँ यदि form में कोई field खाली छोड़ी गई हो।
   }
-  if(id)Object.assign(old,values);
-  else{
-   const newId=window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
-   db[kind].push({id:newId,...values});
-  }
   if(kind==='customers'){
    const isNew=!id;
    const leadId=isNew?(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)):old.id;
@@ -1569,7 +1564,6 @@ function editRecord(kind,id){
    const submit=$('recForm')?.querySelector('button[type="submit"]');
    if(submit){submit.disabled=true;submit.textContent='Saving…'}
    // Optimistic UI: reflect the edit immediately, while Supabase sync runs in the background.
-   const previous=isNew?null:{...old};
    if(isNew)db.customers.push(lead);else Object.assign(old,lead);
    $('modal').innerHTML='';
    setStatus('Updated on screen · Syncing to cloud…');
