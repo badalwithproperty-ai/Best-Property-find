@@ -580,7 +580,7 @@ let db={customers:[],inventory:[],associates:[],activities:[]};
 let workspaceExtras={};
 
 const $=id=>document.getElementById(id);
-const STATUSES=['New','Connected','Not Interested','Interested','Follow-up','Converted','Lost'];
+const STATUSES=['New','Connected','Not Interested','Interested','Follow-up','Sunday','Next Week','Converted','Lost'];
 
 function escapeHTML(value){
  return String(value??'').replace(/[&<>"']/g,c=>({
@@ -1532,6 +1532,15 @@ function editRecord(kind,id){
   if(kind==='customers'){
    if(!isWorkspaceOwner){delete values.saleAmount;delete values.soldSize;delete values.saleDate;}
    values.status=normStatus(values.status||old.status);
+   // Sunday / Next Week are selectable follow-up statuses and set their dates automatically.
+   if(values.status==='Sunday'||values.status==='Next Week'){
+    const d=new Date();d.setHours(0,0,0,0);
+    const day=d.getDay();
+    if(values.status==='Sunday')d.setDate(d.getDate()+((7-day)%7||7));
+    else d.setDate(d.getDate()+(8-day));
+    const pad=n=>String(n).padStart(2,'0');
+    values.followUpDate=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+   }
    // Not Interested leads are not scheduled follow-ups.
    if(values.status==='Not Interested'){values.followUpDate='';values.followUpTime='';}
    // पुराने follow-up fields को न मिटाएँ यदि form में कोई field खाली छोड़ी गई हो।
