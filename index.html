@@ -1126,6 +1126,18 @@ function renderSalesTicker(){
  const items=sales.map(x=>'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+escapeHTML(x.associate||'Sales Team')+'</strong><span>sold</span><b>'+escapeHTML(x.requirement||x.location||'Property')+'</b><span>for</span><b>'+escapeHTML(x.soldSize)+' Sq. Yd.</b><span>·</span><b>₹'+escapeHTML(x.saleAmount)+'</b><small>'+escapeHTML(x.name||'Customer')+(x.saleDate?' · '+escapeHTML(x.saleDate):'')+'</small></div>').join('');
  return '<section class="sales-ticker"><div class="sales-ticker-title"><span class="sales-live-dot"></span> RECENT SALES · LAST 30 DAYS</div><div class="sales-ticker-window"><div class="sales-ticker-track">'+items+items+'</div></div></section>';
 }
+function renderVisitReminderTicker(){
+ const todayDate=localDateTime().date;
+ const visits=(db.activities||[]).filter(a=>String(a.type||'').toLowerCase()==='site visit'&&a.date&&a.date>=todayDate)
+  .slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ if(!visits.length)return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title">📞 UPCOMING SITE VISITS</div><div class="sales-ticker-empty">अभी कोई Future Site Visit schedule नहीं है। Activity में Site Visit चुनकर तारीख सेव करें।</div></section>';
+ const items=visits.map(a=>{
+  const dayDiff=Math.round((new Date(a.date+'T00:00:00').getTime()-new Date(todayDate+'T00:00:00').getTime())/86400000);
+  const instruction=dayDiff===0?'आज विजिट है':dayDiff===1?'आज कॉल करें · कल विजिट है':'विजिट से पहले ग्राहक को कॉल करें';
+  return '<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+escapeHTML(instruction)+'</strong><b>'+escapeHTML(a.customer||'Customer')+'</b><span>·</span><span>'+escapeHTML(a.date)+'</span>'+(a.associate?'<small>· '+escapeHTML(a.associate)+'</small>':'')+(a.notes?'<small>· '+escapeHTML(a.notes)+'</small>':'')+'</div>';
+ }).join('');
+ return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title"><span class="sales-live-dot"></span> CALL & SITE VISIT REMINDERS · '+visits.length+' CLIENT(S)</div><div class="sales-ticker-window"><div class="sales-ticker-track">'+items+items+'</div></div></section>';
+}
 function getTimeGreeting(){const h=new Date().getHours();if(h>=4&&h<12)return 'Good Morning,';if(h>=12&&h<16)return 'Good Afternoon,';if(h>=16&&h<20)return 'Good Evening,';return 'Good Night,';}
 function updateDashboardGreeting(){const el=$('dashboardGreeting');if(el)el.textContent=getTimeGreeting();}
 setInterval(updateDashboardGreeting,60000);
@@ -1161,7 +1173,7 @@ function render(){
   '<div class="section-kicker dashboard-quick-label">Quick Actions</div><div class="tw-quick-actions crm-quick-actions">'+
   quick('＋','Add Lead','New enquiry',"editRecord('customers')")+quick('♟','My Leads','View customers',"goPage('customers')")+quick('▦','Inventory','Plots & availability',"goPage('inventory')")+quick('◷','Follow Up','Reminders',"goPage('followups')")+quick('▥','Reports','Sales results',"goPage('reports')")+quick('♣','Team','Team overview',"goPage('team')")+quick('⚙','Settings','App settings',"goPage('settings')")+
   (isWorkspaceOwner?quick('♛','Main Admin Panel','Secure admin controls',"goPage('admin')"):'')+
-  '</div>'+dashboardAttendanceCard();
+  '</div>'+dashboardAttendanceCard()+renderVisitReminderTicker();
   const drawerName=$('drawerUserName'),drawerEmail=$('drawerUserEmail');if(drawerName)drawerName.textContent=name;if(drawerEmail)drawerEmail.textContent=user?.email||user?.phone||'Team Work CRM';
   return;
  }
