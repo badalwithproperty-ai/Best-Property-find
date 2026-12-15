@@ -1128,15 +1128,42 @@ function renderSalesTicker(){
 }
 function renderVisitReminderTicker(){
  const todayDate=localDateTime().date;
- const visits=(db.activities||[]).filter(a=>String(a.type||'').toLowerCase()==='site visit'&&a.date&&a.date>=todayDate)
-  .slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
- if(!visits.length)return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title">📞 UPCOMING SITE VISITS</div><div class="sales-ticker-empty">अभी कोई Future Site Visit schedule नहीं है। Activity में Site Visit चुनकर तारीख सेव करें।</div></section>';
- const items=visits.map(a=>{
-  const dayDiff=Math.round((new Date(a.date+'T00:00:00').getTime()-new Date(todayDate+'T00:00:00').getTime())/86400000);
-  const instruction=dayDiff===0?'आज विजिट है':dayDiff===1?'आज कॉल करें · कल विजिट है':'विजिट से पहले ग्राहक को कॉल करें';
-  return '<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+escapeHTML(instruction)+'</strong><b>'+escapeHTML(a.customer||'Customer')+'</b><span>·</span><span>'+escapeHTML(a.date)+'</span>'+(a.associate?'<small>· '+escapeHTML(a.associate)+'</small>':'')+(a.notes?'<small>· '+escapeHTML(a.notes)+'</small>':'')+'</div>';
- }).join('');
- return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title"><span class="sales-live-dot"></span> CALL & SITE VISIT REMINDERS · '+visits.length+' CLIENT(S)</div><div class="sales-ticker-window"><div class="sales-ticker-track">'+items+items+'</div></div></section>';
+ const todayObj=new Date(todayDate+'T00:00:00');
+ const dayNames={sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6};
+ const aliases={sun:'sunday',sunday:'sunday',mon:'monday',monday:'monday',tue:'tuesday',tues:'tuesday',tuesday:'tuesday',wed:'wednesday',wednesday:'wednesday',thu:'thursday',thur:'thursday',thurs:'thursday',thursday:'thursday',fri:'friday',friday:'friday',sat:'saturday',saturday:'saturday'};
+ const items=[];
+ (db.customers||[]).forEach(lead=>{
+  const note=[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');
+  if(!note)return;
+  const re=/\b(Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:r?sday)?|Fri(?:day)?|Sat(?:urday)?)\b/gi;
+  const matches=[...note.matchAll(re)];
+  matches.forEach((m,i)=>{
+   const day=aliases[String(m[1]).toLowerCase()];
+   if(!day)return;
+   const from=Math.max(0,m.index-42),to=i+1<matches.length?Math.min(note.length,matches[i+1].index+10):Math.min(note.length,m.index+75);
+   const context=note.slice(from,to);
+   const actionWords=[{type:'call',words:['call','कॉल','फोन','phone']},{type:'visit',words:['visit','विजिट','site visit','मुलाकात']}];
+   let action=null,best=Infinity;
+   actionWords.forEach(group=>group.words.forEach(word=>{
+    const pos=context.toLowerCase().indexOf(word.toLowerCase());
+    if(pos>=0){const distance=Math.abs((from+pos)-m.index);if(distance<best){best=distance;action=group.type;}}
+   }));
+   if(!action)return;
+   const offset=(dayNames[day]-todayObj.getDay()+7)%7;
+   const date=new Date(todayObj);date.setDate(date.getDate()+offset);
+   const dateText=date.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+   const actionText=action==='call'?'कॉल करें':'Site Visit';
+   items.push({offset,html:'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+(action==='call'?'📞 कॉल करें':'📍 विजिट')+' · '+(offset===0?'आज':offset===1?'कल':day.charAt(0).toUpperCase()+day.slice(1))+'</strong><b>'+escapeHTML(lead.name||'Customer')+'</b><span>· '+escapeHTML(lead.phone||'')+'</span><small>· '+escapeHTML(lead.location||lead.requirement||'')+'</small><small>· '+escapeHTML(dateText)+'</small>'+(lead.associate?'<small>· '+escapeHTML(lead.associate)+'</small>':'')+'</div>'});
+  });
+ });
+ (db.activities||[]).filter(a=>String(a.type||'').toLowerCase()==='site visit'&&a.date&&a.date>=todayDate).forEach(a=>{
+  const diff=Math.round((new Date(a.date+'T00:00:00')-todayObj)/86400000);
+  items.push({offset:diff,html:'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+(diff===0?'आज विजिट है':diff===1?'कल विजिट है':'आगामी Site Visit')+'</strong><b>'+escapeHTML(a.customer||'Customer')+'</b><span>· '+escapeHTML(a.date)+'</span>'+(a.notes?'<small>· '+escapeHTML(a.notes)+'</small>':'')+'</div>'});
+ });
+ items.sort((a,b)=>a.offset-b.offset);
+ if(!items.length)return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title">📞 CALL & SITE VISIT REMINDERS</div><div class="sales-ticker-empty">क्लाइंट के Notes में Tuesday call / Wednesday visit जैसे दिन लिखें। वही यहाँ अपने-आप दिखेंगे।</div></section>';
+ const content=items.map(x=>x.html).join('');
+ return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title"><span class="sales-live-dot"></span> NOTES-BASED CALL & VISIT REMINDERS · '+items.length+' REMINDER(S)</div><div class="sales-ticker-window"><div class="sales-ticker-track">'+content+content+'</div></div></section>';
 }
 function getTimeGreeting(){const h=new Date().getHours();if(h>=4&&h<12)return 'Good Morning,';if(h>=12&&h<16)return 'Good Afternoon,';if(h>=16&&h<20)return 'Good Evening,';return 'Good Night,';}
 function updateDashboardGreeting(){const el=$('dashboardGreeting');if(el)el.textContent=getTimeGreeting();}
