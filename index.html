@@ -1089,6 +1089,33 @@ function renderTeamWorkspace(c){
  if(page==='calendar'){const list=ts.filter(t=>t.dueDate).slice().sort((a,b)=>a.dueDate.localeCompare(b.dueDate));c.innerHTML='<h2>Calendar</h2><p class="muted">Task deadlines and upcoming work.</p>'+(list.length?list.map(t=>'<div class="panel tw-calendar-item"><div class="tw-date">'+fmtDate(t.dueDate)+'</div><div><h3>'+escapeHTML(t.title)+'</h3><p class="muted">'+escapeHTML(t.project)+' · '+escapeHTML(t.assignee)+'</p></div><span class="badge">'+escapeHTML(t.status)+'</span></div>').join(''):'<div class="panel">No task deadlines yet.</div>');return}
  if(page==='reports'){c.innerHTML='<div class="pagehead"><h2>Reports</h2><button onclick="copyTeamReport()">Copy Report</button></div>'+statCards([['Projects',ps.length],['Total Tasks',ts.length],['Completed',done],['Team Members',members]])+'<div class="panel"><h3>Task completion · '+pct+'%</h3><div class="tw-progress"><span style="width:'+pct+'%"></span></div><p class="muted">'+done+' completed · '+(ts.length-done)+' remaining · '+active+' in progress · '+pending+' pending</p></div><div class="panel"><h3>Project progress</h3>'+(ps.length?ps.map(p=>{const a=ts.filter(t=>t.project===p.name),d=a.filter(t=>t.status==='Completed').length,n=a.length?Math.round(d/a.length*100):0;return '<p>'+escapeHTML(p.name)+' · '+n+'%</p><div class="tw-progress"><span style="width:'+n+'%"></span></div>'}).join(''):'Create a project to see progress.')+'</div><div class="panel"><h3>CRM summary</h3>'+statCards([['Leads',db.customers.length],['Inventory',db.inventory.length],['Calls',db.activities.filter(a=>a.type==='Call').length]])+'</div>';return}
  if(page==='team'){c.innerHTML='<h2>Team</h2><p class="muted">Members and assigned work. Add members under Associates.</p>'+statCards([['Team Members',members],['Active Tasks',active],['Completed Tasks',done],['Due Today',ts.filter(t=>t.dueDate===today()&&t.status!=='Completed').length]])+tbl(['Name','Role','Assigned Tasks','Completed'],db.associates.map(a=>{const mine=ts.filter(t=>(t.assignee||'').toLowerCase()===(a.name||'').toLowerCase());return '<tr><td>'+escapeHTML(a.name)+'</td><td>'+escapeHTML(a.role||'Team member')+'</td><td>'+mine.length+'</td><td>'+mine.filter(t=>t.status==='Completed').length+'</td></tr>'}).join(''))+'<button onclick="goPage(\'associates\')">Manage Team Members</button>';return}
+ if(page==='reminders'){
+  const todayDate=localDateTime().date,todayObj=new Date(todayDate+'T00:00:00');
+  const dayNames={sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6};
+  const aliases={sun:'sunday',sunday:'sunday',mon:'monday',monday:'monday',tue:'tuesday',tues:'tuesday',tuesday:'tuesday',wed:'wednesday',wednesday:'wednesday',thu:'thursday',thur:'thursday',thurs:'thursday',thursday:'thursday',fri:'friday',friday:'friday',sat:'saturday',saturday:'saturday'};
+  const rows=[];
+  (db.customers||[]).forEach(lead=>{
+   const note=[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');if(!note)return;
+   const re=/\b(Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:r?sday)?|Fri(?:day)?|Sat(?:urday)?)\b/gi;
+   const matches=[...note.matchAll(re)];
+   matches.forEach((m,i)=>{
+    const day=aliases[String(m[1]).toLowerCase()];if(!day)return;
+    const from=Math.max(0,m.index-42),to=i+1<matches.length?Math.min(note.length,matches[i+1].index+10):Math.min(note.length,m.index+75);
+    const context=note.slice(from,to).toLowerCase();
+    const callWords=['call','कॉल','फोन','phone'],visitWords=['visit','विजिट','site visit','मुलाकात'];
+    const cp=Math.min(...callWords.map(w=>{const x=context.indexOf(w);return x<0?Infinity:x;}));
+    const vp=Math.min(...visitWords.map(w=>{const x=context.indexOf(w);return x<0?Infinity:x;}));
+    if(!isFinite(cp)&&!isFinite(vp))return;
+    const action=vp<cp?'Visit':'Call',offset=(dayNames[day]-todayObj.getDay()+7)%7,date=new Date(todayObj);date.setDate(date.getDate()+offset);
+    rows.push({lead,action,day,date,offset,note});
+   });
+  });
+  rows.sort((a,b)=>a.offset-b.offset);
+  c.innerHTML='<section class="pagehead"><div><div class="section-kicker">CUSTOMER REMINDERS</div><h2>All Call & Visit Reminders</h2><p class="muted">'+rows.length+' reminders from customer notes</p></div><button class="secondary" onclick="goPage(\'dashboard\')">← Dashboard</button></section>'+
+   (rows.length?'<div class="lead-list">'+rows.map((r,i)=>'<article class="lead-card"><button type="button" class="lead-card-open" data-reminder-lead="'+escapeHTML(String(r.lead.id||''))+'"><span class="lead-serial">'+(i+1)+'</span><div class="lead-card-main"><strong>'+escapeHTML(r.lead.name||'Customer')+'</strong><small>'+escapeHTML(r.lead.phone||'No phone')+'</small><small>'+escapeHTML(r.lead.location||r.lead.requirement||'No location')+'</small><span class="badge">'+r.action+' · '+escapeHTML(r.day)+'</span><small>Reminder date: '+escapeHTML(r.date.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}))+'</small><small>Notes: '+escapeHTML(r.note)+'</small></div><span>›</span></button></article>').join('')+'</div>':'<div class="panel"><h3>No reminders found</h3><p class="muted">Add weekday call or visit details in customer Notes.</p></div>');
+  c.querySelectorAll('[data-reminder-lead]').forEach(btn=>btn.addEventListener('click',()=>openLeadDetails(btn.dataset.reminderLead)));
+  return;
+ }
  if(page==='dashboard'){c.innerHTML='<section class="real-estate-hero"><div class="hero-pill">TEAM WORK · TEAM WORK</div><h2 class="hero-title">Good work starts here.</h2><div class="hero-subtitle">Your team overview, tasks and project progress in one place.</div><div class="hero-tagline">WORK TOGETHER · GROW TOGETHER</div></section><div class="section-kicker">DASHBOARD OVERVIEW</div>'+statCards([['Projects',ps.length],['Total Tasks',ts.length],['Completed',done],['Team Members',members]])+'<div class="panel"><h3>Task completion · '+pct+'%</h3><div class="tw-progress"><span style="width:'+pct+'%"></span></div><p class="muted">'+done+' completed · '+(ts.length-done)+' remaining</p></div><div class="pagehead"><h2>My Tasks</h2><button onclick="goPage(\'tasks\')">View all</button></div>'+(ts.length?ts.slice(0,5).map(t=>'<div class="panel tw-task"><div><h3>'+escapeHTML(t.title)+'</h3><p class="muted">'+escapeHTML(t.project)+' · Due '+fmtDate(t.dueDate)+'</p><span class="badge">'+escapeHTML(t.status)+'</span></div><button class="secondary" onclick="goPage(\'tasks\')">Update status</button></div>').join(''):'<div class="panel"><h3>No tasks yet</h3><button onclick="openTaskForm()">Create New Task</button></div>')+'<div class="section-kicker">QUICK ACTIONS</div><div class="tw-quick-actions"><button onclick="goPage(\'projects\')">📁 Projects<br>Manage work</button><button onclick="goPage(\'team\')">👥 Team<br>View members</button><button onclick="goPage(\'calendar\')">📅 Calendar<br>Plan deadlines</button><button onclick="goPage(\'reports\')">📊 Reports<br>Track progress</button></div>';return}
 }
 
@@ -1190,7 +1217,7 @@ function renderVisitReminderTicker(){
  items.sort((a,b)=>a.offset-b.offset);
  if(!items.length)return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title">📞 CALL & SITE VISIT REMINDERS</div><div class="sales-ticker-empty">क्लाइंट के Notes में Tuesday call / Wednesday visit जैसे दिन लिखें। वही यहाँ अपने-आप दिखेंगे।</div></section>';
  const content=items.map(x=>x.html).join('');
- return '<section class="sales-ticker visit-reminder-ticker"><div class="sales-ticker-title"><span class="sales-live-dot"></span> NOTES-BASED CALL & VISIT REMINDERS · '+items.length+' REMINDER(S)</div><div class="sales-ticker-window"><div class="sales-ticker-track">'+content+content+'</div></div></section>';
+ return '<section class="sales-ticker visit-reminder-ticker" role="button" tabindex="0" aria-label="Open all customer reminders" data-open-all-reminders><div class="sales-ticker-title"><span class="sales-live-dot"></span> NOTES-BASED CALL & VISIT REMINDERS · '+items.length+' REMINDER(S) <span style="margin-left:auto">View all ›</span></div><div class="sales-ticker-window"><div class="sales-ticker-track">'+content+content+'</div></div></section>';
 }
 function getTimeGreeting(){const h=new Date().getHours();if(h>=4&&h<12)return 'Good Morning,';if(h>=12&&h<16)return 'Good Afternoon,';if(h>=16&&h<20)return 'Good Evening,';return 'Good Night,';}
 function updateDashboardGreeting(){const el=$('dashboardGreeting');if(el)el.textContent=getTimeGreeting();}
@@ -1228,6 +1255,7 @@ function render(){
   quick('＋','Add Lead','New enquiry',"editRecord('customers')")+quick('♟','My Leads','View customers',"goPage('customers')")+quick('▦','Inventory','Plots & availability',"goPage('inventory')")+quick('◷','Follow Up','Reminders',"goPage('followups')")+quick('▥','Reports','Sales results',"goPage('reports')")+quick('♣','Team','Team overview',"goPage('team')")+quick('⚙','Settings','App settings',"goPage('settings')")+
   (isWorkspaceOwner?quick('♛','Main Admin Panel','Secure admin controls',"goPage('admin')"):'')+
   '</div>'+dashboardAttendanceCard()+renderVisitReminderTicker();
+  const reminderTicker=c.querySelector('[data-open-all-reminders]');if(reminderTicker){const openReminders=()=>goPage('reminders');reminderTicker.addEventListener('click',openReminders);reminderTicker.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openReminders();}});}
   const drawerName=$('drawerUserName'),drawerEmail=$('drawerUserEmail');if(drawerName)drawerName.textContent=name;if(drawerEmail)drawerEmail.textContent=user?.email||user?.phone||'Team Work CRM';
   return;
  }
