@@ -644,7 +644,12 @@ function toggleMenu(force){const panel=$('menuPanel');if(!panel)return;const ope
 document.addEventListener('click',function(e){const tile=e.target.closest('[data-more-page]');if(tile){if(tile.dataset.morePage==='admin'&&!isWorkspaceOwner){toggleMenu(false);return}goPage(tile.dataset.morePage)}if(e.target.closest('#closeMoreBtn'))toggleMenu(false)});
 function today(){return new Date().toISOString().slice(0,10)}
 function fmtDate(d){return d?escapeHTML(d):'—'}
-function normStatus(s){if(s==='Contacted')return 'Connected';return STATUSES.includes(s)?s:'New'}
+function normStatus(value){
+ const raw=String(value??'').trim();
+ const key=raw.toLowerCase().replace(/[\\s_]+/g,'-');
+ const aliases={'contacted':'Connected','connected':'Connected','new':'New','not-interested':'Not Interested','notinterested':'Not Interested','interested':'Interested','follow-up':'Follow-up','followup':'Follow-up','sunday':'Sunday','next-week':'Next Week','nextweek':'Next Week','converted':'Converted','lost':'Lost'};
+ return aliases[key]||STATUSES.find(x=>x.toLowerCase()===raw.toLowerCase())||'New';
+}
 
 let referralMode='login';
 function referralMessage(text,isError=false){
@@ -1337,14 +1342,11 @@ if(page==='followups'){
  if(page==='customers'){
   const q=(window.leadSearchQuery||'').toLowerCase();
   const filter=window.leadStatusFilter||'All';
-  const nextSunday=()=>{const d=new Date();d.setHours(0,0,0,0);const day=d.getDay();d.setDate(d.getDate()+((7-day)%7||7));return d.toISOString().slice(0,10)};
-  const nextWeekRange=()=>{const d=new Date();d.setHours(0,0,0,0);const day=d.getDay();d.setDate(d.getDate()+(8-day));const start=d.toISOString().slice(0,10);d.setDate(d.getDate()+6);return [start,d.toISOString().slice(0,10)]};
-  const weekRange=nextWeekRange();
   const leads=db.customers.filter(x=>{
    const matchesSearch=!q||[x.name,x.phone,x.location,x.requirement,x.associate].join(' ').toLowerCase().includes(q);
-   const status=normStatus(x.status),followDate=String(x.followUpDate||'').slice(0,10);
-   const eligibleForFollowUp=!['Converted','Lost','Not Interested'].includes(status);
-   const matchesFilter=filter==='All'||(filter==='Sunday'?(eligibleForFollowUp&&followDate===nextSunday()):filter==='Next Week'?(eligibleForFollowUp&&followDate>=weekRange[0]&&followDate<=weekRange[1]):status===filter);
+   const status=normStatus(x.status);
+   // Every status tab is an exact status filter. Follow-up dates never move a lead into another status tab.
+   const matchesFilter=filter==='All'||status===normStatus(filter);
    return matchesSearch&&matchesFilter;
   });
   const converted=db.customers.filter(x=>normStatus(x.status)==='Converted').length;
