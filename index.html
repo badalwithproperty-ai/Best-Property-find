@@ -570,7 +570,7 @@ window.showLegacyLogin = function () {
 const SUPABASE_URL='https://gevdyoshdxquxxavchyb.supabase.co';
 const SUPABASE_KEY='sb_publishable_aog87IoJg5GAglWENwNK8A_cpT1dXtt';
 
-const RESTORABLE_PAGES=['dashboard','customers','tasks','reports','inventory','associates','activities','projects','calendar','team','attendance','followups','settings','profile','teamaccess','notifications','backup','security','contact','about','admin'];
+const RESTORABLE_PAGES=['dashboard','customers','tasks','reports','inventory','associates','activities','projects','calendar','team','attendance','followups','reminders','settings','profile','teamaccess','notifications','backup','security','contact','about','admin'];
 let sb=null,user=null,mode='login',page=(()=>{try{const saved=localStorage.getItem('twcrm_last_page');return RESTORABLE_PAGES.includes(saved)?saved:'dashboard'}catch(_){return 'dashboard'}})();
 // Compatibility alias for older dashboard fragments; always set from the active session.
 let currentProfile=null;
