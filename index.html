@@ -916,13 +916,33 @@ async function load(authUser){
   db={customers:secureCustomers,inventory:Array.isArray(saved.inventory)?saved.inventory:[],associates:Array.isArray(saved.associates)?saved.associates:[],activities:Array.isArray(saved.activities)?saved.activities:[],projects:Array.isArray(saved.projects)?saved.projects:[],tasks:Array.isArray(saved.tasks)?saved.tasks:[],attendance:Array.isArray(saved.attendance)?saved.attendance:[]};
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('out').classList.remove('hidden');
   $('welcome').textContent='Workspace · '+(authUser.email||'')+(isWorkspaceOwner?' · Main Admin':isCoAdmin?' · Co-Admin':' · Associate');
-  setStatus('Cloud connected');page=restorePage;try{localStorage.setItem('twcrm_last_page',page)}catch(_){}const menuPanel=$('menuPanel');if(menuPanel){menuPanel.classList.add('hidden');document.body.classList.remove('more-open')}ensureTwcrmHistory();setupWorkspaceRealtime();render();setBottomNav(page);maybeAutoCheckIn();
+  setStatus('Cloud connected');flushPendingLeadSync();page=restorePage;try{localStorage.setItem('twcrm_last_page',page)}catch(_){}const menuPanel=$('menuPanel');if(menuPanel){menuPanel.classList.add('hidden');document.body.classList.remove('more-open')}ensureTwcrmHistory();setupWorkspaceRealtime();render();setBottomNav(page);maybeAutoCheckIn();
   if(localStorage.getItem('twcrm_lock_enabled')==='1'&&localStorage.getItem('twcrm_lock_pin'))lockApp();
  }catch(err){
   user=null;currentProfile=null;setStatus('Database error');$('app').classList.add('hidden');$('auth').classList.remove('hidden');$('out').classList.add('hidden');
   message('Cloud database error: '+err.message,true);
  }finally{loading=false}
 }
+
+const PENDING_LEAD_SYNC_KEY='twcrm_pending_lead_sync_v1';
+function readPendingLeadSync(){try{return JSON.parse(localStorage.getItem(PENDING_LEAD_SYNC_KEY)||'[]')}catch(_){return []}}
+function writePendingLeadSync(items){try{localStorage.setItem(PENDING_LEAD_SYNC_KEY,JSON.stringify(items))}catch(e){console.warn('Could not persist pending lead sync',e)}}
+function queuePendingLeadSync(payload){const items=readPendingLeadSync().filter(x=>x.id!==payload.id);items.push(payload);writePendingLeadSync(items)}
+async function flushPendingLeadSync(){
+ if(!sb||!user||!navigator.onLine)return;
+ let items=readPendingLeadSync();if(!items.length)return;
+ for(const item of items){
+  if(item.workspace_owner_id!==(workspaceOwnerId||user.id))continue;
+  try{
+   const {error}=await sb.from('team_leads').upsert(item,{onConflict:'id'});
+   if(error)throw error;
+   items=items.filter(x=>x.id!==item.id);writePendingLeadSync(items);
+   const local=(db.customers||[]).find(x=>String(x.id)===String(item.id));
+   if(local)setStatus('Lead updated · Cloud synced');
+  }catch(e){console.warn('Pending lead sync will retry when online',e);break}
+ }
+}
+window.addEventListener('online',()=>{flushPendingLeadSync()});
 
 async function save(){
  if(!user||!sb){alert('पहले Login करें।');return false}
@@ -1620,11 +1640,20 @@ function editRecord(kind,id){
      }
     })
     .catch(err=>{
+     const msg=String(err?.message||err||'');
+     const networkFailure=err instanceof TypeError||/failed to fetch|network request failed|load failed|timeout|networkerror/i.test(msg)||!navigator.onLine;
+     if(networkFailure){
+      queuePendingLeadSync({...payload,id:leadId});
+      setStatus('Lead स्क्रीन पर सेव · Internet आते ही Cloud sync होगा');
+      render();
+      alert('Lead स्क्रीन पर सुरक्षित रखा है। Internet कनेक्शन आते ही Cloud में अपने-आप दोबारा सेव होगा। अभी इस Lead को दोबारा बनाने की जरूरत नहीं है।');
+      return;
+     }
      if(isNew)db.customers=db.customers.filter(x=>String(x.id)!==String(leadId));
      else Object.assign(old,leadPreviousSnapshot);
      setStatus('Lead cloud sync failed');
      render();
-     alert('Lead तुरंत स्क्रीन पर अपडेट हुआ, लेकिन Cloud save नहीं हुआ: '+(err?.message||String(err))+'। Internet/RLS जाँचकर फिर Save करें।');
+     alert('Lead Cloud में सेव नहीं हुआ: '+msg+'। यह database permission या data validation की समस्या हो सकती है।');
     })
     .finally(()=>{saveBusy=false});
    return;
