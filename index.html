@@ -1575,15 +1575,59 @@ async function saveLeadConversation(id){
  const date=dateInput?.value||today(),note=(noteInput?.value||'').trim();
  if(!date){alert('बातचीत की तारीख चुनें।');return}
  if(!note){alert('बातचीत का विवरण लिखें।');noteInput?.focus();return}
+ if(!user||!sb){alert('पहले Login करें।');return}
+ if(btn){btn.disabled=true;btn.textContent='Saved · Syncing…'}
  const previous=Array.isArray(lead.conversationHistory)?lead.conversationHistory.slice():[];
- lead.conversationHistory=[...previous,{date,note,createdAt:new Date().toISOString()}];
- if(btn){btn.disabled=true;btn.textContent='Saving…'}
- if(message)message.textContent='Cloud में सेव हो रहा है…';
- const ok=await save();
- if(!ok){lead.conversationHistory=previous;if(message)message.textContent='Save नहीं हुआ। दोबारा कोशिश करें।';}
- else{openLeadDetails(id);const msg=$('conversationSaveMessage');if(msg)msg.textContent='बातचीत सफलतापूर्वक सेव हो गई।';}
-}
-async function saveLeadAssignment(id){
+ const entry={date,note,createdAt:new Date().toISOString()};
+ lead.conversationHistory=[...previous,entry];
+ // Show the saved conversation immediately; cloud sync is handled for this lead only.
+ openLeadDetails(id);
+ const status=$('conversationSaveMessage');
+ if(status)status.textContent='बातचीत सेव हो गई · Cloud sync हो रहा है…';
+ setStatus('Conversation saved on screen · Syncing to cloud…');
+ const leadId=String(lead.id||'');
+ const owner=workspaceOwnerId||user.id;
+ const assignedId=lead.assignedTo||lead._assignedTo||user.id;
+ const payload={
+  workspace_owner_id:owner,
+  assigned_to:assignedId,
+  assigned_by:lead._assignedBy||user.id,
+  lead_data:Object.fromEntries(Object.entries(lead).filter(([k])=>!['id','assignedTo','_assignedTo','_assignedBy'].includes(k))),
+  updated_at:new Date().toISOString()
+ };
+ if(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(leadId))payload.id=leadId;
+ saveBusy=true;
+ sb.from('team_leads').update({lead_data:payload.lead_data,updated_at:payload.updated_at})
+  .eq('id',leadId).eq('workspace_owner_id',owner).select('id').maybeSingle()
+  .then(({data,error})=>{
+   if(error)throw error;
+   if(!data)throw new Error('Cloud save confirmation नहीं मिला।');
+   setStatus('Conversation saved · Cloud synced');
+   const statusNow=$('conversationSaveMessage');
+   if(statusNow)statusNow.textContent='बातचीत सफलतापूर्वक Cloud में सेव हो गई।';
+   if(workspaceExtras.googleSheetsWebhookUrl&&workspaceExtras.googleSheetsToken){
+    syncLeadsToGoogleSheet(false).catch(err=>console.warn('Background Sheets sync failed',err));
+   }
+  })
+  .catch(err=>{
+   const msg=String(err?.message||err||'');
+   const networkFailure=err instanceof TypeError||/failed to fetch|network request failed|load failed|timeout|networkerror/i.test(msg)||!navigator.onLine;
+   if(networkFailure){
+    queuePendingLeadSync(payload);
+    setStatus('Conversation saved locally · Cloud sync pending');
+    const statusNow=$('conversationSaveMessage');
+    if(statusNow)statusNow.textContent='बातचीत इस डिवाइस पर सुरक्षित है। Internet आते ही Cloud में सेव होगी।';
+    return;
+   }
+   lead.conversationHistory=previous;
+   setStatus('Conversation cloud sync failed');
+   openLeadDetails(id);
+   const statusNow=$('conversationSaveMessage');
+   if(statusNow)statusNow.textContent='Cloud में सेव नहीं हुआ: '+msg;
+   alert('बातचीत Cloud में सेव नहीं हुई: '+msg);
+  })
+  .finally(()=>{saveBusy=false});
+}async function saveLeadAssignment(id){
  const lead=db.customers.find(r=>String(r.id||'')===String(id));if(!lead)return;
  const select=$('leadAssignSelect');if(!select)return;
  const assignedId=select.value||user?.id;
