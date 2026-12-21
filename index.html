@@ -1093,26 +1093,37 @@ function renderTeamWorkspace(c){
   const todayDate=localDateTime().date,todayObj=new Date(todayDate+'T00:00:00');
   const dayNames={sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6};
   const aliases={sun:'sunday',sunday:'sunday',mon:'monday',monday:'monday',tue:'tuesday',tues:'tuesday',tuesday:'tuesday',wed:'wednesday',wednesday:'wednesday',thu:'thursday',thur:'thursday',thurs:'thursday',thursday:'thursday',fri:'friday',friday:'friday',sat:'saturday',saturday:'saturday'};
-  const rows=[];
+  const grouped=new Map();
   (db.customers||[]).forEach(lead=>{
    const note=[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');if(!note)return;
    const re=/\b(Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:r?sday)?|Fri(?:day)?|Sat(?:urday)?)\b/gi;
    const matches=[...note.matchAll(re)];
    matches.forEach((m,i)=>{
     const day=aliases[String(m[1]).toLowerCase()];if(!day)return;
-    const from=Math.max(0,m.index-42),to=i+1<matches.length?Math.min(note.length,matches[i+1].index+10):Math.min(note.length,m.index+75);
+    const from=Math.max(0,m.index-55),to=Math.min(note.length,m.index+75);
     const context=note.slice(from,to).toLowerCase();
     const callWords=['call','कॉल','फोन','phone'],visitWords=['visit','विजिट','site visit','मुलाकात'];
     const cp=Math.min(...callWords.map(w=>{const x=context.indexOf(w);return x<0?Infinity:x;}));
     const vp=Math.min(...visitWords.map(w=>{const x=context.indexOf(w);return x<0?Infinity:x;}));
     if(!isFinite(cp)&&!isFinite(vp))return;
-    const action=vp<cp?'Visit':'Call',offset=(dayNames[day]-todayObj.getDay()+7)%7,date=new Date(todayObj);date.setDate(date.getDate()+offset);
-    rows.push({lead,action,day,date,offset,note});
+    const actions=[];if(isFinite(cp))actions.push('Call');if(isFinite(vp))actions.push('Visit');
+    const offset=(dayNames[day]-todayObj.getDay()+7)%7,date=new Date(todayObj);date.setDate(date.getDate()+offset);
+    const raw=note.slice(Math.max(0,m.index-18),Math.min(note.length,m.index+92))
+      .replace(/Inbox\s*URL.*$/i,'').replace(/call\s+not\s+received/ig,'')
+      .replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').replace(/^[\s·>|-]+|[\s·>|-]+$/g,'').trim();
+    const key=String(lead.id||lead.phone||lead.name||'unknown');
+    const prior=grouped.get(key);
+    if(!prior||offset<prior.offset){
+     grouped.set(key,{lead,day,date,offset,actions:new Set(actions),summary:raw});
+    }else if(offset===prior.offset&&prior.day===day){
+     actions.forEach(a=>prior.actions.add(a));
+     if(raw.length>prior.summary.length)prior.summary=raw;
+    }
    });
   });
-  rows.sort((a,b)=>a.offset-b.offset);
-  c.innerHTML='<section class="pagehead"><div><div class="section-kicker">CUSTOMER REMINDERS</div><h2>All Call & Visit Reminders</h2><p class="muted">'+rows.length+' reminders from customer notes</p></div><button class="secondary" onclick="goPage(\'dashboard\')">← Dashboard</button></section>'+
-   (rows.length?'<div class="lead-list">'+rows.map((r,i)=>'<article class="lead-card"><button type="button" class="lead-card-open" data-reminder-lead="'+escapeHTML(String(r.lead.id||''))+'"><span class="lead-serial">'+(i+1)+'</span><div class="lead-card-main"><strong>'+escapeHTML(r.lead.name||'Customer')+'</strong><small>'+escapeHTML(r.lead.phone||'No phone')+'</small><small>'+escapeHTML(r.lead.location||r.lead.requirement||'No location')+'</small><span class="badge">'+r.action+' · '+escapeHTML(r.day)+'</span><small>Reminder date: '+escapeHTML(r.date.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}))+'</small><small>Notes: '+escapeHTML(r.note)+'</small></div><span>›</span></button></article>').join('')+'</div>':'<div class="panel"><h3>No reminders found</h3><p class="muted">Add weekday call or visit details in customer Notes.</p></div>');
+  const rows=[...grouped.values()].sort((a,b)=>a.offset-b.offset);
+  c.innerHTML='<section class="pagehead"><div><div class="section-kicker">CUSTOMER REMINDERS</div><h2>All Call & Visit Reminders</h2><p class="muted">'+rows.length+' customers with reminders</p></div><button class="secondary" onclick="goPage(\'dashboard\')">← Dashboard</button></section>'+
+   (rows.length?'<div class="lead-list">'+rows.map((r,i)=>'<article class="lead-card"><button type="button" class="lead-card-open" data-reminder-lead="'+escapeHTML(String(r.lead.id||''))+'"><span class="lead-serial">'+(i+1)+'</span><div class="lead-card-main"><strong>'+escapeHTML(r.lead.name||'Customer')+'</strong><small>'+escapeHTML(r.lead.phone||'No phone')+'</small><small>'+escapeHTML(r.lead.location||r.lead.requirement||'No location')+'</small><span class="badge">'+escapeHTML([...r.actions].join(' & '))+' · '+escapeHTML(r.day)+'</span><small>Reminder date: '+escapeHTML(r.date.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}))+'</small><small>Task: '+escapeHTML(r.summary||([...r.actions].join(' & ')+' reminder'))+'</small></div><span>›</span></button></article>').join('')+'</div>':'<div class="panel"><h3>No reminders found</h3><p class="muted">Add weekday call or visit details in customer Notes.</p></div>');
   c.querySelectorAll('[data-reminder-lead]').forEach(btn=>btn.addEventListener('click',()=>openLeadDetails(btn.dataset.reminderLead)));
   return;
  }
