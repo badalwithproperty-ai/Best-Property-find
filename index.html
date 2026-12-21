@@ -580,7 +580,7 @@ let db={customers:[],inventory:[],associates:[],activities:[]};
 let workspaceExtras={};
 
 const $=id=>document.getElementById(id);
-const STATUSES=['New','Connected','Not Interested','Interested','Follow-up','Sunday','Next Week','Converted','Lost'];
+const STATUSES=['New','Connected','Not Interested','Interested','Follow-up','Sunday','Next Week','Visit Done','Converted','Lost'];
 
 function escapeHTML(value){
  return String(value??'').replace(/[&<>"']/g,c=>({
@@ -647,7 +647,7 @@ function fmtDate(d){return d?escapeHTML(d):'—'}
 function normStatus(value){
  const raw=String(value??'').trim();
  const key=raw.toLowerCase().replace(/[\\s_]+/g,'-');
- const aliases={'contacted':'Connected','connected':'Connected','new':'New','not-interested':'Not Interested','notinterested':'Not Interested','interested':'Interested','follow-up':'Follow-up','followup':'Follow-up','sunday':'Sunday','next-week':'Next Week','nextweek':'Next Week','converted':'Converted','lost':'Lost'};
+ const aliases={'contacted':'Connected','connected':'Connected','new':'New','not-interested':'Not Interested','notinterested':'Not Interested','interested':'Interested','follow-up':'Follow-up','followup':'Follow-up','sunday':'Sunday','next-week':'Next Week','nextweek':'Next Week','visit-done':'Visit Done','visitdone':'Visit Done','site-visit-done':'Visit Done','converted':'Converted','lost':'Lost'};
  return aliases[key]||STATUSES.find(x=>x.toLowerCase()===raw.toLowerCase())||'New';
 }
 
