@@ -1495,8 +1495,22 @@ function extractWhatsAppFields(text){
   answerAfter([/plot कब खरीदना/i,/कब खरीदना/i,/when.*buy/i,/site visit/i,/visit.*करना/i]);
  const siteVisit=answerAfter([/क्या आप site visit/i,/site visit/i,/visit करना चाहेंगे/i]);
  const purpose=answerAfter([/किस उद्देश्य से/i,/उद्देश्य/i,/purpose/i]);
- const requirement=get([/^(?:requirement|property|plot|flat|project|रुचि)\s*[:=-]\s*(.+)$/i]) ||
-  answerAfter([/किस प्रकार की property/i,/कौन सा plot/i,/residential plot/i]);
+ const requirementLabel=get([/^(?:requirement|property interest|property type|property|plot|flat|project|रुचि)\s*[:=-]\s*(.+)$/i]);
+ const propertyTypeFromQuestion=(()=>{
+  for(const line of clean){
+   // Extract the property type mentioned inside the budget question, not its answer.
+   let m=line.match(/बजट\s*में\s*(.+?)\s*(?:खरीदना|लेना|चाहते|चाहती)/i);
+   if(!m)m=line.match(/budget\s*(?:में|for)\s*(.+?)\s*(?:buy|purchase|खरीदना|लेना|want)/i);
+   if(!m)m=line.match(/(?:which|what)\s+(?:type\s+of\s+)?property\s+(?:are you interested in|do you want)/i);
+   if(m&&m[1]){
+    const value=m[1].replace(/[?？]/g,'').trim();
+    if(value&&value.length<=60)return value;
+   }
+  }
+  return '';
+ })();
+ const requirement=requirementLabel||propertyTypeFromQuestion||
+  answerAfter([/किस प्रकार की property/i,/कौन सा plot/i,/property type/i,/type of property/i]);
  const inboxUrl=(raw.match(/https?:\/\/[^\s]+/i)||[])[0]||'';
  const notes=clean.filter(x=>x.length>2&&!phoneMatches.some(p=>x.replace(/\D/g,'').includes(p))).join('\n').slice(0,1800);
  return {name,phone,budget,location,followUpDate,requirement,siteVisit,purpose,inboxUrl,notes,rawText:raw.slice(0,3000)};
