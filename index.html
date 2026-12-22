@@ -1480,6 +1480,14 @@ function extractWhatsAppFields(text){
    }
   }
  }
+ // Tesseract sometimes reads the rupee symbol as a leading "2" or "T".
+ // In a paired lakh range such as "220 लाख - T40 लाख", those are currency glyphs,
+ // so normalize it to "20 लाख - 40 लाख" before showing/saving the lead.
+ if(budget){
+  budget=budget.replace(/\s+/g,' ').trim();
+  const rupeeGlyphRange=budget.match(/^2(\d{1,2})\s*(लाख|lakh|lac)\s*[-–—]\s*(?:T|₹|Rs\.?\s*)(\d{1,2})\s*(लाख|lakh|lac)$/i);
+  if(rupeeGlyphRange)budget=rupeeGlyphRange[1]+' '+rupeeGlyphRange[2]+' - '+rupeeGlyphRange[3]+' '+rupeeGlyphRange[4];
+ }
  // If no clearly labelled budget answer is found, leave budget blank rather than guessing from unrelated numbers.
  const location=get([/^(?:address|location|site location|पता|लोकेशन|street address)\s*[:=-]\s*(.+)$/i, /\b(?:address|location|पता)\s*[:=-]\s*(.+)$/i]) ||
   answerAfter([/street address/i,/address/i,/पता/i]);
