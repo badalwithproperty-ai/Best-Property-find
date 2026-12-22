@@ -1459,21 +1459,28 @@ function extractWhatsAppFields(text){
   if(!/\d/.test(v))return false;
   return /(?:₹|rs\.?|inr|lakh|lac|लाख|crore|करोड़|cr\b|\bk\b|thousand|हजार|हज़ार)/i.test(v) || /\d\s*(?:-|–|—|to|से|तक)\s*\d/i.test(v);
  };
- const budgetPatterns=[/^(?:budget|बजट|price range|investment)\s*[:=-]?\s*(.+)$/i,/\b(?:budget|बजट|price range)\s*[:=-]\s*(.+)$/i];
+ const budgetQuestion=/(?:आप\s*कितने\s*बजट|बजट\s*में.*(?:खरीदना|लेना)|budget\s*(?:for|range|में)|price\s*range|आपका\s*बजट)/i;
+ const budgetLabel=/^(?:budget|बजट|price range|investment)\s*[:=-]\s*(.+)$/i;
  let budget='';
  for(let i=0;i<clean.length&&!budget;i++){
-  for(const re of budgetPatterns){
-   const m=clean[i].match(re);
-   if(m&&isBudgetValue(m[1])){budget=m[1].trim();break}
-  }
-  if(!budget&&/(?:आपका बजट|आप कितने बजट|आपका price range|budget कितना|budget range|बजट कितना)/i.test(clean[i])){
+  const line=clean[i].trim();
+  // Explicit budget labels such as "Budget: ₹10-20 lakh".
+  const labelled=line.match(budgetLabel);
+  if(labelled&&isBudgetValue(labelled[1])){budget=labelled[1].trim();break}
+  // WhatsApp lead forms show a question followed by its answer on the next line.
+  if(budgetQuestion.test(line)){
+   const inline=line.split(/[?？]/).slice(1).join(' ').trim();
+   if(isBudgetValue(inline)){budget=inline;break}
    for(let j=i+1;j<Math.min(clean.length,i+3);j++){
-    if(isBudgetValue(clean[j])){budget=clean[j].trim();break}
+    const candidate=clean[j].trim();
+    if(!candidate||budgetQuestion.test(candidate))continue;
+    if(isBudgetValue(candidate)){budget=candidate;break}
+    // Stop at the next question instead of borrowing an unrelated answer.
+    if(/[?？]$/.test(candidate)||/(?:कब|किस उद्देश्य|site visit|address|street address)/i.test(candidate))break;
    }
   }
  }
- // Do not guess a budget from unrelated numbers elsewhere in the chat.
-
+ // If no clearly labelled budget answer is found, leave budget blank rather than guessing from unrelated numbers.
  const location=get([/^(?:address|location|site location|पता|लोकेशन|street address)\s*[:=-]\s*(.+)$/i, /\b(?:address|location|पता)\s*[:=-]\s*(.+)$/i]) ||
   answerAfter([/street address/i,/address/i,/पता/i]);
  const followUpDate=get([/^(?:visit date|site visit|visit|when to visit|कब विजिट|विजिट डेट|दिन)\s*[:=-]\s*(.+)$/i, /\b(?:visit|विजिट)\s*(?:date|on|दिन)?\s*[:=-]?\s*(.+)$/i]) ||
