@@ -1454,8 +1454,26 @@ function extractWhatsAppFields(text){
  const nameLine=clean.find(x=>x.length>=2&&x.length<=45&&/[A-Za-z]/.test(x)&&!/[0-9]/.test(x)&&/^[A-Za-z][A-Za-z .'-]*$/.test(x)&&! /whatsapp|today|yesterday|typing|online|last seen|messages|end-to-end|https?:|you:/i.test(x));
  let name=get([/^(?:name|customer|client)\s*[:=-]\s*(.+)$/i])||nameLine||'';
  if(/^(you|me|customer|unknown)$/i.test(name))name='';
- const budget=get([/^(?:budget|बजट|price range|investment)\s*[:=-]?\s*(.+)$/i, /\b(?:budget|बजट)\s*[:=-]?\s*(.+)$/i]) ||
-  answerAfter([/आप कितने बजट/i,/budget/i,/बजट/i]);
+ const isBudgetValue=(value)=>{
+  const v=String(value||'').trim();
+  if(!/\d/.test(v))return false;
+  return /(?:₹|rs\.?|inr|lakh|lac|लाख|crore|करोड़|cr\b|\bk\b|thousand|हजार|हज़ार)/i.test(v) || /\d\s*(?:-|–|—|to|से|तक)\s*\d/i.test(v);
+ };
+ const budgetPatterns=[/^(?:budget|बजट|price range|investment)\s*[:=-]?\s*(.+)$/i,/\b(?:budget|बजट|price range)\s*[:=-]\s*(.+)$/i];
+ let budget='';
+ for(let i=0;i<clean.length&&!budget;i++){
+  for(const re of budgetPatterns){
+   const m=clean[i].match(re);
+   if(m&&isBudgetValue(m[1])){budget=m[1].trim();break}
+  }
+  if(!budget&&/(?:आपका बजट|आप कितने बजट|आपका price range|budget कितना|budget range|बजट कितना)/i.test(clean[i])){
+   for(let j=i+1;j<Math.min(clean.length,i+3);j++){
+    if(isBudgetValue(clean[j])){budget=clean[j].trim();break}
+   }
+  }
+ }
+ // Do not guess a budget from unrelated numbers elsewhere in the chat.
+
  const location=get([/^(?:address|location|site location|पता|लोकेशन|street address)\s*[:=-]\s*(.+)$/i, /\b(?:address|location|पता)\s*[:=-]\s*(.+)$/i]) ||
   answerAfter([/street address/i,/address/i,/पता/i]);
  const followUpDate=get([/^(?:visit date|site visit|visit|when to visit|कब विजिट|विजिट डेट|दिन)\s*[:=-]\s*(.+)$/i, /\b(?:visit|विजिट)\s*(?:date|on|दिन)?\s*[:=-]?\s*(.+)$/i]) ||
