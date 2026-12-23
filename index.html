@@ -1549,7 +1549,8 @@ async function processWhatsAppScreenshots(files){
     const {data}=await worker.recognize(valid[i]);
     const parsed=extractWhatsAppFields(data.text);
     if(parsed.phone){
-     const duplicate=db.customers.some(x=>String(x.phone||'').replace(/\D/g,'').slice(-10)===parsed.phone)||waCaptureResults.some(x=>x.phone===parsed.phone);
+     const phoneKey=v=>{const d=String(v||'').replace(/\D/g,'');return d.length===10?d:d.length===12&&d.startsWith('91')?d.slice(2):d;};
+     const duplicate=db.customers.some(x=>phoneKey(x.phone)===phoneKey(parsed.phone))||waCaptureResults.some(x=>phoneKey(x.phone)===phoneKey(parsed.phone));
      waCaptureResults.push({...parsed,fileName:valid[i].name,duplicate});
     }
    }catch(err){console.warn('OCR failed for',valid[i].name,err)}
