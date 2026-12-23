@@ -1605,7 +1605,7 @@ function leadWhatsAppDraftUrl(lead){
   else if(number.length===11&&number.charAt(0)==='0')number='91'+number.slice(1);
   if(number.length<11||number.length>15)return '#';
   const name=String(lead?.name||'Ma’am').trim();
-  const message='Hello '+name+', Good Morning! 🙏\n\nMain Badal baat kar raha hoon, Northern Sector 44, Noida se.\n\nDarasal, aapne hamare Noida Sector 144 Residential Plots ka advertisement dekha tha aur usmein interest dikhate hue enquiry form submit kiya tha.'+\n\nHamari team aapse sampark karne ki koshish kar rahi thi. Kripya WhatsApp par reply karke batayein ki aap abhi bhi interested hain ya nahi. Aapke convenient time par pricing aur site visit ki details share kar denge.\n\nDhanyavaad! 🙏';
+  const message='Hello '+name+', Good Morning! 🙏\n\nMain Badal baat kar raha hoon, Northern Sector 44, Noida se.\n\nDarasal, aapne hamare Noida Sector 144 Residential Plots ka advertisement dekha tha aur usmein interest dikhate hue enquiry form submit kiya tha.\n\nHamari team aapse sampark karne ki koshish kar rahi thi. Kripya WhatsApp par reply karke batayein ki aap abhi bhi interested hain ya nahi. Aapke convenient time par pricing aur site visit ki details share kar denge.\n\nDhanyavaad! 🙏';
   return 'https://wa.me/'+number+'?text='+encodeURIComponent(message);
 }
 function openLeadDetails(id){
