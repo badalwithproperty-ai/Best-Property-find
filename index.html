@@ -1433,8 +1433,22 @@ function renderWaCaptureResults(){
 function extractWhatsAppFields(text){
  const raw=String(text||'');
  const lines=raw.split(/\r?\n/).map(x=>x.replace(/[|•]/g,' ').trim()).filter(Boolean);
-  const phoneMatches=[...raw.matchAll(/(?:\+?91|0091)[\s().-]*[6-9]\d{4}[\s().-]?\d{5}\b|(?<!\d)[6-9]\d{4}[\s().-]?\d{5}\b/g)].map(m=>{const d=m[0].replace(/\D/g,'');const local=d.startsWith('0091')?d.slice(4):d.startsWith('91')&&d.length===12?d.slice(2):d.length===10?d:'';return /^[6-9]\d{9}$/.test(local)?(d.length===12||d.startsWith('0091')?'+91'+local:local):'';}).filter(Boolean);
-  const phone=[...new Set(phoneMatches)][0]||'';
+  const phoneCandidates=[];
+ const phoneLines=raw.split(/\r?\n/);
+ const scanPhoneLine=line=>{
+  const matches=String(line||'').match(/(?:\+|00)?\d[\d\s().-]{7,20}\d/g)||[];
+  matches.forEach(value=>{
+   let digits=value.replace(/\D/g,'');
+   if(digits.startsWith('00'))digits=digits.slice(2);
+   if(digits.length<10||digits.length>15)return;
+   if(digits.length===10&&/^[6-9]/.test(digits))phoneCandidates.push(digits);
+   else if(/^[1-9]\d{9,14}$/.test(digits))phoneCandidates.push('+'+digits);
+  });
+ };
+ phoneLines.filter(line=>/phone|mobile|contact|tel/i.test(line)).forEach(scanPhoneLine);
+ phoneLines.forEach(scanPhoneLine);
+ const phoneMatches=[...new Set(phoneCandidates)];
+ const phone=phoneMatches[0]||'';
  const clean=lines.map(x=>x.replace(/^\[?\d{1,2}[/:.-]\d{1,2}[/:.-]\d{2,4},?\s*\d{1,2}:\d{2}(?:\s*[ap]m)?\]?\s*/i,'').trim());
  const get=(patterns)=>{
   for(const line of clean){for(const re of patterns){const m=line.match(re);if(m&&m[1])return m[1].trim().replace(/^[-:–\s]+|[-\s]+$/g,'')}}
@@ -1549,24 +1563,29 @@ async function saveWhatsAppExtractedLeads(){
  if(!sb||!user){alert('Login session उपलब्ध नहीं है। पहले Login करें।');return}
  const selected=[...document.querySelectorAll('[data-wa-save]:checked')].map(el=>Number(el.dataset.waSave));
  if(!selected.length){alert('कम से कम एक Lead चुनें।');return}
- const normalizeIndianPhone=value=>{
-  let digits=String(value||'').replace(/\D/g,'');
-  if(digits.length===12&&digits.startsWith('91'))digits=digits.slice(2);
-  if(digits.length===11&&digits.startsWith('0'))digits=digits.slice(1);
-  return digits;
+ const normalizeLeadPhone=value=>{
+  let raw=String(value||'').trim();
+  const hadInternationalPrefix=/^\s*(?:\+|00)/.test(raw);
+  let digits=raw.replace(/\D/g,'');
+  if(digits.startsWith('00'))digits=digits.slice(2);
+  if(digits.length===12&&digits.startsWith('91'))return digits.slice(2);
+  if(digits.length===11&&digits.startsWith('0'))return digits.slice(1);
+  if(digits.length===10&&/^[6-9]/.test(digits))return digits;
+  if(digits.length>=10&&digits.length<=15&&/^[1-9]/.test(digits))return '+'+digits;
+  return hadInternationalPrefix?'+'+digits:digits;
  };
  const rows=selected.map(i=>{
   const val=key=>document.querySelector('[data-wa-'+key+'="'+i+'"]')?.value?.trim()||'';
-  return {i,name:val('name'),phone:normalizeIndianPhone(val('phone')),budget:val('budget'),location:val('location'),followUpDate:val('visit'),requirement:val('requirement'),purpose:val('purpose'),siteVisit:val('sitevisit'),inboxUrl:val('inboxurl'),notes:val('notes')};
+  return {i,name:val('name'),phone:normalizeLeadPhone(val('phone')),budget:val('budget'),location:val('location'),followUpDate:val('visit'),requirement:val('requirement'),purpose:val('purpose'),siteVisit:val('sitevisit'),inboxUrl:val('inboxurl'),notes:val('notes')};
  });
- const valid=rows.filter(x=>/^[6-9]\d{9}$/.test(x.phone));
+ const valid=rows.filter(x=>/^(?:[6-9]\d{9}|\+[1-9]\d{9,14})$/.test(x.phone));
  const invalid=rows.length-valid.length;
  if(!valid.length){
   alert('चुने गए नंबर में कोई मान्य 10-digit Indian mobile number नहीं मिला। नंबर जाँचकर फिर Save करें।');
   return;
  }
  const seen=new Set();
- const existing=new Set((db.customers||[]).map(x=>normalizeIndianPhone(x.phone)));
+ const existing=new Set((db.customers||[]).map(x=>normalizeLeadPhone(x.phone)));
  const unique=valid.filter(x=>{
   if(seen.has(x.phone)||existing.has(x.phone))return false;
   seen.add(x.phone);return true;
@@ -1585,8 +1604,8 @@ async function saveWhatsAppExtractedLeads(){
    saved.push(...(data||[]));
   }
   saved.forEach(row=>db.customers.push({...row.lead_data,id:row.id,_assignedTo:user.id,assignedTo:user.id}));
-  const savedPhones=new Set(saved.map(x=>normalizeIndianPhone(x.lead_data?.phone)));
-  waCaptureResults=waCaptureResults.map(x=>({...x,duplicate:x.duplicate||savedPhones.has(normalizeIndianPhone(x.phone))}));
+  const savedPhones=new Set(saved.map(x=>normalizeLeadPhone(x.lead_data?.phone)));
+  waCaptureResults=waCaptureResults.map(x=>({...x,duplicate:x.duplicate||savedPhones.has(normalizeLeadPhone(x.phone))}));
   setStatus('Cloud synced');
   render();renderWaCaptureResults();
   alert(saved.length+' WhatsApp Lead(s) सफलतापूर्वक सेव हुए।'+(invalid?' '+invalid+' invalid number(s) छोड़े गए।':''));
