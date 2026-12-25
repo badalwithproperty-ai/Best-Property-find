@@ -1626,7 +1626,9 @@ function leadWhatsAppDraftUrl(lead){
   if(number.length<11||number.length>15)return '#';
   const name=String(lead?.name||'Ma’am').trim();
   const status=normStatus(lead?.status);
-  const intro='Hello '+name+', Good Morning! 🙏\n\nMain Badal baat kar raha hoon, Sector 144, Noida se.\n\n';
+  const hour=new Date().getHours();
+  const greeting=hour<12?'Good Morning':hour<17?'Good Afternoon':'Good Evening';
+  const intro=(status==='Sunday'?'Hello Sir/Ma’am, '+greeting+'! 🙏\n\n':'Hello '+name+', '+greeting+'! 🙏\n\n')+'Main Badal baat kar raha hoon, Sector 144, Noida se.\n\n';
   const project='Noida Sector 144 Residential Plots';
   const messages={
     'New':'Aapki '+project+' ki enquiry humein mili hai. Kripya batayein ki aap kis type ki property dekh rahe hain aur aapse baat karne ka convenient time kya rahega?\n\nDhanyavaad! 🙏',
@@ -1634,7 +1636,7 @@ function leadWhatsAppDraftUrl(lead){
     'Not Interested':'Aapne pehle hamare '+project+' ke baare mein baat ki thi. Hum aapke decision ka samman karte hain. Agar future mein property ki zaroorat ho ya dobara details chahiye hon, to humein zaroor batayein.\n\nDhanyavaad! 🙏',
     'Interested':'Aapne '+project+' mein interest dikhaya tha. Kya aap project, plot options, pricing ya site visit ke baare mein details lena chahenge? Kripya apni convenient timing bata dein.\n\nDhanyavaad! 🙏',
     'Follow-up':'Hamari pichhli baatcheet ke sambandh mein follow-up kar raha hoon. Kya aapko '+project+' ke baare mein koi aur jaankari chahiye, ya aap aage badhne mein interested hain? Aapke convenient time par baat kar sakte hain.\n\nDhanyavaad! 🙏',
-    'Sunday':'Aapki '+project+' ki enquiry ke sambandh mein follow-up kar raha hoon. Kya aap Sunday ko property ki details discuss karne ya site visit ke liye available rahenge? Kripya apni convenient timing bata dein.\n\nDhanyavaad! 🙏',
+    'Sunday':'Kal Sunday hai. Kya aap kal site visit kar sakte hain? Agar aap kal site visit karna chahte hain, toh hum aapse humble request karte hain ki kripya apni location, site par aane ka time aur kitne log aayenge, ye details confirm kar dein. Saath hi bata dein ki aap directly site par aayenge ya humein aapke liye pickup arrange karna hoga. Kripya ye sab ek baar confirm kar dein, taaki hum uske hisaab se arrangement kar saken.\n\nDhanyavaad! 🙏',
     'Next Week':'Aapki '+project+' ki enquiry ke sambandh mein follow-up kar raha hoon. Kya agle hafte aapse baat karne ya site visit plan karne ka suitable day aur time bata sakte hain?\n\nDhanyavaad! 🙏',
     'Visit Done':'Aapke site visit ke liye dhanyavaad! Umeed hai aapko '+project+' ki location aur options pasand aaye honge. Kripya apna feedback aur aage ka decision batayein. Agar koi sawaal ho to main madad ke liye available hoon.\n\nDhanyavaad! 🙏',
     'Converted':'Aapka '+project+' mein bharosa karne ke liye bahut dhanyavaad! Agar documentation, payment process ya kisi bhi assistance ki zaroorat ho, to kripya humein batayein.\n\nDhanyavaad! 🙏',
