@@ -1,4 +1,4 @@
-const CACHE_NAME = 'team-work-crm-shell-v62';
+const CACHE_NAME = 'team-work-crm-shell-v63';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icons/icon.svg'];
 self.addEventListener('message', event => { if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', event => {
