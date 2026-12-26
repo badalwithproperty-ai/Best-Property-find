@@ -1619,7 +1619,30 @@ async function saveWhatsAppExtractedLeads(){
  }
 }
 
-function isLeadCallDoneToday(lead){\n if(!lead?.callDoneAt)return false;\n const d=new Date(lead.callDoneAt);\n return !Number.isNaN(d.getTime())&&d.toDateString()===new Date().toDateString();\n}\nfunction formatLeadCallTime(value){\n const d=new Date(value);return Number.isNaN(d.getTime())?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});\n}\nasync function markLeadCallDone(id){\n const lead=(db.customers||[]).find(x=>String(x.id||'')===String(id));if(!lead||!user||!sb)return;\n const previous=lead.callDoneAt||null;const stampedAt=new Date().toISOString();lead.callDoneAt=stampedAt;render();setStatus('Call marked · Syncing to cloud…');\n const owner=workspaceOwnerId||user.id;const payload={lead_data:Object.fromEntries(Object.entries(lead).filter(([k])=>!['id','assignedTo','_assignedTo','_assignedBy'].includes(k))),updated_at:stampedAt};\n saveBusy=true;\n try{\n  const {data,error}=await sb.from('team_leads').update(payload).eq('id',id).eq('workspace_owner_id',owner).select('id').maybeSingle();\n  if(error)throw error;if(!data)throw new Error('Cloud save confirmation नहीं मिला।');\n  setStatus('Call marked · Cloud synced');render();\n }catch(err){\n  lead.callDoneAt=previous;render();setStatus('Call mark sync failed');\n  alert('Call status Cloud में सेव नहीं हुआ: '+(err?.message||String(err)));\n }finally{saveBusy=false}\n}\n\nfunction leadWhatsAppDraftUrl(lead){
+function isLeadCallDoneToday(lead){
+ if(!lead?.callDoneAt)return false;
+ const d=new Date(lead.callDoneAt);
+ return !Number.isNaN(d.getTime())&&d.toDateString()===new Date().toDateString();
+}
+function formatLeadCallTime(value){
+ const d=new Date(value);return Number.isNaN(d.getTime())?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
+async function markLeadCallDone(id){
+ const lead=(db.customers||[]).find(x=>String(x.id||'')===String(id));if(!lead||!user||!sb)return;
+ const previous=lead.callDoneAt||null;const stampedAt=new Date().toISOString();lead.callDoneAt=stampedAt;render();setStatus('Call marked · Syncing to cloud…');
+ const owner=workspaceOwnerId||user.id;const payload={lead_data:Object.fromEntries(Object.entries(lead).filter(([k])=>!['id','assignedTo','_assignedTo','_assignedBy'].includes(k))),updated_at:stampedAt};
+ saveBusy=true;
+ try{
+  const {data,error}=await sb.from('team_leads').update(payload).eq('id',id).eq('workspace_owner_id',owner).select('id').maybeSingle();
+  if(error)throw error;if(!data)throw new Error('Cloud save confirmation नहीं मिला।');
+  setStatus('Call marked · Cloud synced');render();
+ }catch(err){
+  lead.callDoneAt=previous;render();setStatus('Call mark sync failed');
+  alert('Call status Cloud में सेव नहीं हुआ: '+(err?.message||String(err)));
+ }finally{saveBusy=false}
+}
+
+function leadWhatsAppDraftUrl(lead){
   const digits=String(lead?.phone||'').replace(/\D/g,'');
   let number=digits;
   if(number.length===10)number='91'+number;
