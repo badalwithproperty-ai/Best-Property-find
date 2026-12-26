@@ -1395,7 +1395,8 @@ if(page==='followups'){
   c.querySelectorAll('[data-lead-stat-filter]').forEach(btn=>btn.addEventListener('click',()=>{window.leadStatusFilter=btn.dataset.leadStatFilter;render()}));
   c.querySelectorAll('[data-lead-status-filter]').forEach(btn=>btn.addEventListener('click',()=>{window.leadStatusFilter=btn.dataset.leadStatusFilter;render()}));
   c.querySelectorAll('[data-open-lead]').forEach(btn=>btn.addEventListener('click',()=>openLeadDetails(btn.dataset.openLead)));
-  c.querySelectorAll('[data-call-done]').forEach(btn=>btn.addEventListener('click',()=>markLeadCallDone(btn.dataset.callDone)));\n  c.querySelectorAll('[data-delete-lead]').forEach(btn=>btn.addEventListener('click',()=>del('customers',btn.dataset.deleteLead)));
+  c.querySelectorAll('[data-call-done]').forEach(btn=>btn.addEventListener('click',()=>markLeadCallDone(btn.dataset.callDone)));
+  c.querySelectorAll('[data-delete-lead]').forEach(btn=>btn.addEventListener('click',()=>del('customers',btn.dataset.deleteLead)));
   const waInput=$('waScreenshots');if(waInput)waInput.onchange=()=>{const n=waInput.files.length;$('waCaptureProgress').textContent=n>100?'Maximum 100 screenshots allowed.':n+' screenshot(s) selected.'};const waBtn=$('waProcessBtn');if(waBtn)waBtn.onclick=()=>{if(waInput.files.length>100){alert('एक बार में अधिकतम 100 screenshots चुनें।');return}processWhatsAppScreenshots(waInput.files)};
   const addLead=$('addLeadBtn');if(addLead)addLead.addEventListener('click',()=>editRecord('customers'));
   const addFirstLead=$('addFirstLeadBtn');if(addFirstLead)addFirstLead.addEventListener('click',()=>editRecord('customers'));
