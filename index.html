@@ -1095,7 +1095,20 @@ function renderTeamWorkspace(c){
   const aliases={sun:'sunday',sunday:'sunday',mon:'monday',monday:'monday',tue:'tuesday',tues:'tuesday',tuesday:'tuesday',wed:'wednesday',wednesday:'wednesday',thu:'thursday',thur:'thursday',thurs:'thursday',thursday:'thursday',fri:'friday',friday:'friday',sat:'saturday',saturday:'saturday'};
   const grouped=new Map();
   (db.customers||[]).forEach(lead=>{
-   const note=[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');if(!note)return;
+   const note=[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');
+   // A saved follow-up date is authoritative and always overrides old weekday mentions in notes.
+   if(lead.followUpDate){
+    const date=new Date(lead.followUpDate+'T00:00:00');
+    if(!isNaN(date.getTime())){
+     const day=date.toLocaleDateString('en-IN',{weekday:'long'}),offset=Math.round((date-todayObj)/86400000);
+     const task=String(lead.followUpNotes||'Follow-up').trim()||'Follow-up';
+     const actions=/visit|विजिट|site/i.test(task)?['Visit']:/call|कॉल|phone|फोन/i.test(task)?['Call']:['Follow-up'];
+     const key=String(lead.id||lead.phone||lead.name||'unknown');
+     grouped.set(key,{lead,day,date,offset,actions:new Set(actions),summary:task,matchIndex:Number.MAX_SAFE_INTEGER});
+    }
+    return;
+   }
+   if(!note)return;
    const re=/\b(Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:r?sday)?|Fri(?:day)?|Sat(?:urday)?)\b/gi;
    const matches=[...note.matchAll(re)];
    matches.forEach((m,i)=>{
@@ -1194,6 +1207,18 @@ function renderVisitReminderTicker(){
  const items=[];
  (db.customers||[]).forEach(lead=>{
   const note=[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');
+  // Prefer the explicit next follow-up date over historical weekday text in notes.
+  if(lead.followUpDate){
+   const date=new Date(lead.followUpDate+'T00:00:00');
+   if(!isNaN(date.getTime())){
+    const offset=Math.round((date-todayObj)/86400000);
+    const task=String(lead.followUpNotes||'Follow-up').trim()||'Follow-up';
+    const isVisit=/visit|विजिट|site/i.test(task);
+    const heading=isVisit?(offset===1?'📞 आज कॉल करें · कल विजिट है':'📍 Site Visit · '+date.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})):(offset===0?'📞 आज Follow-up करें':'📞 Follow-up · '+date.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}));
+    items.push({offset,html:'<div class="sales-ticker-item"><span class="sales-live-dot"></span><strong>'+heading+'</strong><b>'+escapeHTML(lead.name||'Customer')+'</b><span>· '+escapeHTML(lead.phone||'')+'</span><small>· '+escapeHTML(lead.location||lead.requirement||'')+'</small><small>· '+escapeHTML(task)+'</small>'+(lead.followUpTime?'<small>· '+escapeHTML(lead.followUpTime)+'</small>':'')+(lead.associate?'<small>· '+escapeHTML(lead.associate)+'</small>':'')+'</div>'});
+   }
+   return;
+  }
   if(!note)return;
   const re=/\b(Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:r?sday)?|Fri(?:day)?|Sat(?:urday)?)\b/gi;
   const matches=[...note.matchAll(re)];
