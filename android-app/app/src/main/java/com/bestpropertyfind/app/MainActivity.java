@@ -1,145 +1,24 @@
 package com.bestpropertyfind.app;
-
-import android.app.Activity;
-import android.content.Intent;
-import android.net.Uri;
-import android.os.Bundle;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.webkit.WebResourceRequest;
-import android.content.ActivityNotFoundException;
-import android.webkit.WebSettings;
-import android.view.ViewGroup;
-import android.view.KeyEvent;
-
+import android.app.*;import android.content.*;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.webkit.*;import android.view.*;import android.Manifest;import android.content.pm.PackageManager;
 public class MainActivity extends Activity {
-    private static final int FILE_CHOOSER_REQUEST = 4107;
-    private WebView webView;
-    private ValueCallback<Uri[]> filePathCallback;
-    private static final String CRM_URL = "https://badalwithproperty-ai.github.io/Best-Property-find/?app=team-work-crm-v1.2.21";
-
-    @Override public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        webView = new WebView(this);
-        webView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(false);
-        // Android's Storage Access Framework returns content:// URIs for user-selected images.
-        settings.setAllowContentAccess(true);
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return handleExternalUrl(url);
-            }
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return handleExternalUrl(request.getUrl().toString());
-            }
-        });
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (filePathCallback != null) {
-                    filePathCallback.onReceiveValue(null);
-                    filePathCallback = null;
-                }
-                filePathCallback = callback;
-                try {
-                    Intent picker = params.createIntent();
-                    picker.setType("image/*");
-                    picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                    startActivityForResult(Intent.createChooser(picker, "Select screenshots"), FILE_CHOOSER_REQUEST);
-                    return true;
-                } catch (Exception error) {
-                    filePathCallback = null;
-                    callback.onReceiveValue(null);
-                    return false;
-                }
-            }
-        });
-        setContentView(webView);
-        if (savedInstanceState == null) webView.loadUrl(CRM_URL);
-        else webView.restoreState(savedInstanceState);
-    }
-
-    private boolean handleExternalUrl(String rawUrl) {
-        if (rawUrl == null) return false;
-        try {
-            Uri uri = Uri.parse(rawUrl);
-            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-            Intent intent = null;
-            if ("tel".equals(scheme)) {
-                intent = new Intent(Intent.ACTION_DIAL, uri);
-            } else if ("sms".equals(scheme) || "smsto".equals(scheme) || "mailto".equals(scheme)) {
-                intent = new Intent(Intent.ACTION_SENDTO, uri);
-            } else if ("whatsapp".equals(scheme)) {
-                intent = new Intent(Intent.ACTION_VIEW, uri);
-            } else if ("intent".equals(scheme)) {
-                try { intent = Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME); }
-                catch (Exception ignored) { return true; }
-            } else if ("https".equals(scheme) || "http".equals(scheme)) {
-                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
-                if (host.equals("wa.me") || host.equals("whatsapp.com") || host.endsWith(".whatsapp.com")) {
-                    intent = new Intent(Intent.ACTION_VIEW, uri);
-                } else return false;
-            } else return false;
-
-            if (intent != null) {
-                try { startActivity(intent); }
-                catch (ActivityNotFoundException noHandler) {
-                    if ("https".equals(scheme) || "http".equals(scheme))
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    else if ("tel".equals(scheme))
-                        startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + uri.getSchemeSpecificPart())));
-                }
-            }
-            return true;
-        } catch (Exception error) { return true; }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != FILE_CHOOSER_REQUEST) return;
-        if (filePathCallback == null) return;
-        Uri[] results = null;
-        if (resultCode == Activity.RESULT_OK && data != null) {
-            if (data.getClipData() != null) {
-                int count = Math.min(data.getClipData().getItemCount(), 100);
-                results = new Uri[count];
-                for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
-            } else if (data.getData() != null) {
-                results = new Uri[]{data.getData()};
-            }
-        }
-        filePathCallback.onReceiveValue(results);
-        filePathCallback = null;
-    }
-
-    @Override protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (webView != null) webView.saveState(outState);
-    }
-
-    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK && webView != null && webView.canGoBack()) {
-            webView.goBack();
-            return true;
-        }
-        return super.onKeyDown(keyCode, event);
-    }
-
-    @Override protected void onDestroy() {
-        if (filePathCallback != null) {
-            filePathCallback.onReceiveValue(null);
-            filePathCallback = null;
-        }
-        if (webView != null) webView.destroy();
-        super.onDestroy();
-    }
+private static final int FILE_CHOOSER_REQUEST=4107,NOTIFICATION_REQUEST=4108;private WebView webView;private ValueCallback<Uri[]> filePathCallback;
+private static final String CRM_URL="https://badalwithproperty-ai.github.io/Best-Property-find/?app=team-work-crm-v1.2.22";
+private class NativeReminderBridge {
+@JavascriptInterface public void scheduleAll(String json){runOnUiThread(()->{ReminderAlarm.scheduleAll(MainActivity.this,json);requestNotificationPermissionIfNeeded();});}
+@JavascriptInterface public void requestPermissions(){runOnUiThread(()->requestNotificationPermissionIfNeeded());}
+@JavascriptInterface public boolean canNotify(){return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
+}
+private void requestNotificationPermissionIfNeeded(){
+if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_REQUEST);
+if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(am!=null&&!am.canScheduleExactAlarms())try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}}
+}
+@Override public void onCreate(Bundle b){super.onCreate(b);webView=new WebView(this);webView.setLayoutParams(new ViewGroup.LayoutParams(-1,-1));WebSettings s=webView.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);webView.addJavascriptInterface(new NativeReminderBridge(),"TeamWorkNative");
+webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,String u){return handleExternalUrl(u);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return handleExternalUrl(r.getUrl().toString());}});
+webView.setWebChromeClient(new WebChromeClient(){@Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){if(filePathCallback!=null){filePathCallback.onReceiveValue(null);filePathCallback=null;}filePathCallback=cb;try{Intent i=params.createIntent();i.setType("image/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(Intent.createChooser(i,"Select screenshots"),FILE_CHOOSER_REQUEST);return true;}catch(Exception e){filePathCallback=null;cb.onReceiveValue(null);return false;}}});
+setContentView(webView);if(b==null)webView.loadUrl(CRM_URL);else webView.restoreState(b);requestNotificationPermissionIfNeeded();}
+private boolean handleExternalUrl(String raw){if(raw==null)return false;try{Uri u=Uri.parse(raw);String sc=u.getScheme()==null?"":u.getScheme().toLowerCase();Intent i=null;if("tel".equals(sc))i=new Intent(Intent.ACTION_DIAL,u);else if("sms".equals(sc)||"smsto".equals(sc)||"mailto".equals(sc))i=new Intent(Intent.ACTION_SENDTO,u);else if("whatsapp".equals(sc))i=new Intent(Intent.ACTION_VIEW,u);else if("intent".equals(sc)){try{i=Intent.parseUri(raw,Intent.URI_INTENT_SCHEME);}catch(Exception e){return true;}}else if("https".equals(sc)||"http".equals(sc)){String h=u.getHost()==null?"":u.getHost().toLowerCase();if(h.equals("wa.me")||h.equals("whatsapp.com")||h.endsWith(".whatsapp.com"))i=new Intent(Intent.ACTION_VIEW,u);else return false;}else return false;if(i!=null)try{startActivity(i);}catch(ActivityNotFoundException e){if("tel".equals(sc))startActivity(new Intent(Intent.ACTION_DIAL,u));}return true;}catch(Exception e){return true;}}
+@Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r!=FILE_CHOOSER_REQUEST||filePathCallback==null)return;Uri[] a=null;if(c==RESULT_OK&&d!=null){if(d.getClipData()!=null){int n=Math.min(d.getClipData().getItemCount(),100);a=new Uri[n];for(int x=0;x<n;x++)a[x]=d.getClipData().getItemAt(x).getUri();}else if(d.getData()!=null)a=new Uri[]{d.getData()};}filePathCallback.onReceiveValue(a);filePathCallback=null;}
+@Override protected void onSaveInstanceState(Bundle o){super.onSaveInstanceState(o);if(webView!=null)webView.saveState(o);}
+@Override public boolean onKeyDown(int k,KeyEvent e){if(k==KeyEvent.KEYCODE_BACK&&webView!=null&&webView.canGoBack()){webView.goBack();return true;}return super.onKeyDown(k,e);}
+@Override protected void onDestroy(){if(filePathCallback!=null){filePathCallback.onReceiveValue(null);filePathCallback=null;}if(webView!=null)webView.destroy();super.onDestroy();}
 }
