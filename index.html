@@ -2110,8 +2110,8 @@ function buildNativeReminderItems(){
   if(!due&&x.followUpDate&&x.followUpTime){
    const d=new Date(x.followUpDate+'T'+x.followUpTime);if(!isNaN(d.getTime())){due=d;kind=/visit|विजिट|site/i.test(String(x.followUpNotes||''))?'Site Visit':'Follow-up';summary=String(x.followUpNotes||kind);}
   }
-  if(!due||due.getTime()<=now)return;
-  const alertAt=Math.max(now+5000,due.getTime()-120000),key=String(x.id)+'|'+due.getTime()+'|'+kind;
+  if(!due||due.getTime()-120000<=now)return;
+  const alertAt=due.getTime()-120000,key=String(x.id)+'|'+due.getTime()+'|'+kind;
   items.push({id:nativeReminderHash(key),at:alertAt,title:'🔔 '+kind+' Reminder',body:(x.name||'Customer')+' · '+(x.phone||'No phone')+' · '+kind+' at '+due.toLocaleString('en-IN')+(summary?' · '+summary:'')});
  });
  return items;
