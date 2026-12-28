@@ -1095,9 +1095,12 @@ function renderTeamWorkspace(c){
   const aliases={sun:'sunday',sunday:'sunday',mon:'monday',monday:'monday',tue:'tuesday',tues:'tuesday',tuesday:'tuesday',wed:'wednesday',wednesday:'wednesday',thu:'thursday',thur:'thursday',thurs:'thursday',thursday:'thursday',fri:'friday',friday:'friday',sat:'saturday',saturday:'saturday'};
   const grouped=new Map();
   (db.customers||[]).forEach(lead=>{
-   const note=[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');
+   const history=Array.isArray(lead.conversationHistory)?lead.conversationHistory.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''))):[];
+   const latestConversation=history[0]||null;
+   const note=latestConversation?String(latestConversation.note||''):[lead.notes,lead.followUpNotes,lead.remarks,lead.description].filter(Boolean).join(' · ');
+   const noteBaseObj=new Date((latestConversation?.date||todayDate)+'T00:00:00');
    // A saved follow-up date is authoritative and always overrides old weekday mentions in notes.
-   if(lead.followUpDate){
+   if(lead.followUpDate&&!latestConversation){
     const date=new Date(lead.followUpDate+'T00:00:00');
     if(!isNaN(date.getTime())){
      const day=date.toLocaleDateString('en-IN',{weekday:'long'}),offset=Math.round((date-todayObj)/86400000);
@@ -1120,7 +1123,7 @@ function renderTeamWorkspace(c){
     const vp=Math.min(...visitWords.map(w=>{const x=context.indexOf(w);return x<0?Infinity:x;}));
     if(!isFinite(cp)&&!isFinite(vp))return;
     const actions=[];if(isFinite(cp))actions.push('Call');if(isFinite(vp))actions.push('Visit');
-    const offset=(dayNames[day]-todayObj.getDay()+7)%7,date=new Date(todayObj);date.setDate(date.getDate()+offset);
+    const offset=(dayNames[day]-noteBaseObj.getDay()+7)%7||7,date=new Date(noteBaseObj);date.setDate(date.getDate()+offset);
     const raw=note.slice(Math.max(0,m.index-18),Math.min(note.length,m.index+92))
       .replace(/Inbox\s*URL.*$/i,'').replace(/call\s+not\s+received/ig,'')
       .replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').replace(/^[\s·>|-]+|[\s·>|-]+$/g,'').trim();
@@ -1235,8 +1238,8 @@ function renderVisitReminderTicker(){
     if(pos>=0){const distance=Math.abs((from+pos)-m.index);if(distance<best){best=distance;action=group.type;}}
    }));
    if(!action)return;
-   const offset=(dayNames[day]-todayObj.getDay()+7)%7;
-   const date=new Date(todayObj);date.setDate(date.getDate()+offset);
+   const offset=(dayNames[day]-noteBaseObj.getDay()+7)%7||7;
+   const date=new Date(noteBaseObj);date.setDate(date.getDate()+offset);
    const dateText=date.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
    // Show visit reminders only on the preceding day, so they remain visible all day today.
    if(action==='visit'&&offset!==1)return;
