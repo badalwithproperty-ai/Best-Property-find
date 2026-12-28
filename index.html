@@ -1092,7 +1092,7 @@ function renderTeamWorkspace(c){
  if(page==='reminders'){
   const todayDate=localDateTime().date,todayObj=new Date(todayDate+'T00:00:00');
   const dayNames={sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6};
-  const aliases={sun:'sunday',sunday:'sunday',mon:'monday',monday:'monday',tue:'tuesday',tues:'tuesday',tuesday:'tuesday',wed:'wednesday',wednesday:'wednesday',thu:'thursday',thur:'thursday',thurs:'thursday',thursday:'thursday',fri:'friday',friday:'friday',sat:'saturday',saturday:'saturday'};
+  const aliases={sun:'sunday',sunday:'sunday',mon:'monday',monday:'monday',tue:'tuesday',tues:'tuesday',tuesday:'tuesday',wed:'wednesday',wednesday:'wednesday',thu:'thursday',thur:'thursday',thurs:'thursday',thursday:'thursday',fri:'friday',friday:'friday',sat:'saturday',saturday:'saturday','रविवार':'sunday','सोमवार':'monday','मंगलवार':'tuesday','बुधवार':'wednesday','गुरुवार':'thursday','शुक्रवार':'friday','शनिवार':'saturday'};
   const grouped=new Map();
   (db.customers||[]).forEach(lead=>{
    const history=Array.isArray(lead.conversationHistory)?lead.conversationHistory.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''))):[];
@@ -1112,7 +1112,7 @@ function renderTeamWorkspace(c){
     return;
    }
    if(!note)return;
-   const re=/\b(Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:r?sday)?|Fri(?:day)?|Sat(?:urday)?)\b/gi;
+   const re=/(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sun|Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|रविवार|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार)/gi;
    const matches=[...note.matchAll(re)];
    matches.forEach((m,i)=>{
     const day=aliases[String(m[1]).toLowerCase()];if(!day)return;
