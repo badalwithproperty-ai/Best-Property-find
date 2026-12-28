@@ -1113,11 +1113,8 @@ function renderTeamWorkspace(c){
       .replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').replace(/^[\s·>|-]+|[\s·>|-]+$/g,'').trim();
     const key=String(lead.id||lead.phone||lead.name||'unknown');
     const prior=grouped.get(key);
-    if(!prior||offset<prior.offset){
-     grouped.set(key,{lead,day,date,offset,actions:new Set(actions),summary:raw});
-    }else if(offset===prior.offset&&prior.day===day){
-     actions.forEach(a=>prior.actions.add(a));
-     if(raw.length>prior.summary.length)prior.summary=raw;
+    if(!prior||m.index>prior.matchIndex){
+     grouped.set(key,{lead,day,date,offset,actions:new Set(actions),summary:raw,matchIndex:m.index});
     }
    });
   });
@@ -1200,7 +1197,8 @@ function renderVisitReminderTicker(){
   if(!note)return;
   const re=/\b(Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:r?sday)?|Fri(?:day)?|Sat(?:urday)?)\b/gi;
   const matches=[...note.matchAll(re)];
-  matches.forEach((m,i)=>{
+  // Keep only the newest reminder mention for this lead; older weekday notes must not override it.
+  matches.slice(-1).forEach((m,i)=>{
    const day=aliases[String(m[1]).toLowerCase()];
    if(!day)return;
    const from=Math.max(0,m.index-42),to=i+1<matches.length?Math.min(note.length,matches[i+1].index+10):Math.min(note.length,m.index+75);
