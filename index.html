@@ -1302,7 +1302,7 @@ function render(){
  }
 
  if(page==='notifications'){
- c.innerHTML='<div class="panel"><h2>🔔 Reminder Alarm & Notifications</h2><p>कॉल की तारीख और समय ग्राहक के Follow-up में सेव करें। CRM खुला रहने पर कॉल से <b>2 मिनट पहले</b> स्क्रीन notification और bell sound आएगा।</p><div class="actions"><button onclick="enableNotifications()">🔔 Enable Reminder Alarm</button><button class="secondary" onclick="checkFollowupNotifications()">Test / Check Now</button><button class="secondary" onclick="goPage(\'followups\')">📅 View All Reminders</button></div><p id="notifyState" class="muted">'+('Notification' in window?('Browser permission: '+Notification.permission):'यह browser notifications support नहीं करता')+'</p><div class="card"><h3>⚙️ फोन में ये सेटिंग रखें</h3><ol><li>Enable Reminder Alarm दबाकर permission Allow करें।</li><li>फोन की Settings में Chrome/Team Work CRM notifications Allow करें और volume चालू रखें।</li><li>Reminder समय पर पाने के लिए app/website खुली रखें; battery saver इसे रोक सकता है।</li></ol></div><p class="setting-note">महत्वपूर्ण: अगर app पूरी तरह बंद हो या फोन ने background में रोक दिया हो, तो alarm की guarantee नहीं है। बंद app में भरोसेमंद push alarm के लिए server push service अलग से चाहिए।</p></div>';return;
+ c.innerHTML='<div class="panel"><h2>🔔 Reminder Alarm & Notifications</h2><p>ग्राहक के Follow-up में तारीख और समय सेव करें। Android ऐप में <b>2 मिनट पहले</b> फोन notification आएगा; ऐप बंद रहने पर भी scheduled alarm काम करेगा। Notes में weekday के साथ समय भी लिखें, जैसे Tuesday call 4 PM।</p><div class="actions"><button onclick="enableNotifications()">🔔 Enable Reminder Alarm</button><button class="secondary" onclick="checkFollowupNotifications()">Test / Check Now</button><button class="secondary" onclick="goPage(\'followups\')">📅 View All Reminders</button></div><p id="notifyState" class="muted">'+('window.TeamWorkNative?'Native Android reminders available':('Notification' in window?('Browser permission: '+Notification.permission):'यह browser notifications support नहीं करता'))+'</p><div class="card"><h3>⚙️ फोन में ये सेटिंग रखें</h3><ol><li>Enable Reminder Alarm दबाकर Android notification permission Allow करें।</li><li>Exact alarm access माँगे तो Allow करें।</li><li>फोन की Settings में TEAM WORK CRM notifications Allow रखें। कुछ फोन में battery restriction हटानी पड़ सकती है।</li></ol></div><p class="setting-note">नोट: Android ऐप में alarm फोन पर schedule होता है। Notes में weekday reminder के साथ समय (जैसे 4 PM / शाम 4 बजे) भी लिखें; बिना समय वाले नोट से सही alarm समय तय नहीं हो सकता। Chrome वेबसाइट में background alarm उपलब्ध नहीं है।</p></div>';return;
 }
 if(page==='settings'){
  c.innerHTML='<div class="panel"><h2>Settings</h2><p class="muted">Profile, notifications, security and app information.</p>'+
@@ -1725,6 +1725,7 @@ async function saveLeadConversation(id){
  if(!note){alert('बातचीत का विवरण लिखें।');noteInput?.focus();return}
  if(!user||!sb){alert('पहले Login करें।');return}
  if(btn){btn.disabled=true;btn.textContent='Saved · Syncing…'}
+ scheduleNativeReminders();
  const previous=Array.isArray(lead.conversationHistory)?lead.conversationHistory.slice():[];
  const entry={date,note,createdAt:new Date().toISOString()};
  lead.conversationHistory=[...previous,entry];
@@ -2072,15 +2073,66 @@ function playReminderBell(){
   [0,0.28,0.56].forEach((delay,i)=>{const osc=reminderAudioContext.createOscillator(),gain=reminderAudioContext.createGain();osc.type='sine';osc.frequency.value=[880,1174,988][i];gain.gain.setValueAtTime(0.0001,reminderAudioContext.currentTime+delay);gain.gain.exponentialRampToValueAtTime(0.22,reminderAudioContext.currentTime+delay+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,reminderAudioContext.currentTime+delay+0.22);osc.connect(gain);gain.connect(reminderAudioContext.destination);osc.start(reminderAudioContext.currentTime+delay);osc.stop(reminderAudioContext.currentTime+delay+0.24)});
  }catch(e){console.warn('Reminder sound unavailable',e)}
 }
+function nativeReminderHash(value){
+ let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}
+ return (h>>>0)%2147483000+1;
+}
+function buildNativeReminderItems(){
+ const now=Date.now(),items=[],active=x=>!['Converted','Lost','Not Interested'].includes(normStatus(x.status));
+ const aliases={sun:0,sunday:0,mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6,'रविवार':0,'सोमवार':1,'मंगलवार':2,'बुधवार':3,'गुरुवार':4,'शुक्रवार':5,'शनिवार':6};
+ const timeIn=(s)=>{
+  let m=s.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+  if(m){let h=Number(m[1])%12;if(m[3].toLowerCase()==='pm')h+=12;return h*60+Number(m[2]||0);}
+  m=s.match(/(सुबह|प्रातः|दोपहर|शाम|रात)\s*(\d{1,2})(?::(\d{2}))?\s*(?:बजे)?/i);
+  if(m){let h=Number(m[2])%12,part=m[1];if(part==='दोपहर'||part==='शाम'||part==='रात')h+=12;return h*60+Number(m[3]||0);}
+  return null;
+ };
+ (db.customers||[]).forEach(x=>{
+  if(!active(x))return;
+  let due=null,kind='Follow-up',summary='';
+  const history=Array.isArray(x.conversationHistory)?x.conversationHistory.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''))):[];
+  const latest=history[0];
+  if(latest&&latest.note){
+   const note=String(latest.note),re=/(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sun|Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|रविवार|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार)/gi,matches=[...note.matchAll(re)];
+   const m=matches[matches.length-1];
+   if(m){
+    const day=aliases[String(m[1]).toLowerCase()],from=Math.max(0,m.index-70),to=Math.min(note.length,m.index+90),context=note.slice(from,to);
+    const call=/call|कॉल|फोन|phone/i.test(context),visit=/visit|विजिट|site visit|मुलाकात/i.test(context),mins=timeIn(context);
+    if(day!==undefined&&(call||visit)&&mins!==null){
+     const base=new Date((latest.date||today())+'T00:00:00');if(!isNaN(base.getTime())){
+      let offset=(day-base.getDay()+7)%7;if(offset===0)offset=7;
+      base.setDate(base.getDate()+offset);base.setHours(Math.floor(mins/60),mins%60,0,0);due=base;
+      kind=visit?'Site Visit':'Call';summary=note.slice(Math.max(0,m.index-30),Math.min(note.length,m.index+65)).replace(/\s+/g,' ').trim();
+     }
+    }
+   }
+  }
+  if(!due&&x.followUpDate&&x.followUpTime){
+   const d=new Date(x.followUpDate+'T'+x.followUpTime);if(!isNaN(d.getTime())){due=d;kind=/visit|विजिट|site/i.test(String(x.followUpNotes||''))?'Site Visit':'Follow-up';summary=String(x.followUpNotes||kind);}
+  }
+  if(!due||due.getTime()<=now)return;
+  const alertAt=Math.max(now+5000,due.getTime()-120000),key=String(x.id)+'|'+due.getTime()+'|'+kind;
+  items.push({id:nativeReminderHash(key),at:alertAt,title:'🔔 '+kind+' Reminder',body:(x.name||'Customer')+' · '+(x.phone||'No phone')+' · '+kind+' at '+due.toLocaleString('en-IN')+(summary?' · '+summary:'')});
+ });
+ return items;
+}
+function scheduleNativeReminders(){
+ try{if(window.TeamWorkNative&&typeof window.TeamWorkNative.scheduleAll==='function'&&user){const items=buildNativeReminderItems();window.TeamWorkNative.scheduleAll(JSON.stringify(items));if($('notifyState'))$('notifyState').textContent='Android app: '+items.length+' scheduled customer reminder(s).';}}
+ catch(e){console.warn('Native reminder scheduling failed',e);}
+}
 async function enableNotifications(){
- if(!('Notification' in window)){alert('यह browser notifications support नहीं करता। Chrome में app खोलें।');return}
+ if(window.TeamWorkNative){
+  try{window.TeamWorkNative.requestPermissions();scheduleNativeReminders();if($('notifyState'))$('notifyState').textContent='Android reminder permission requested · '+buildNativeReminderItems().length+' reminders scheduled.';alert('Android notification permission allow करें। Exact alarm access भी माँगा जा सकता है।');return;}
+  catch(e){alert('Android reminder setup error: '+e.message);return;}
+ }
+ if(!('Notification' in window)){alert('यह browser notifications support नहीं करता। TEAM WORK CRM Android app install करें।');return}
  try{
   const permission=await Notification.requestPermission();
   if(permission!=='granted'){alert('Browser notification permission allow नहीं हुई। फोन की Settings में इस app/Chrome की notifications भी Allow करें।');return}
   playReminderBell();
-  if($('notifyState'))$('notifyState').textContent='✅ Notifications ON · 2 मिनट पहले reminder + bell sound';
+  if($('notifyState'))$('notifyState').textContent='✅ Browser notifications ON · 2 मिनट पहले reminder + bell sound';
   checkFollowupNotifications();
-  alert('Reminder alerts ON हो गए। सही समय पर अलर्ट के लिए CRM खुला रखें और फोन का volume/notification permission चालू रखें।');
+  alert('Browser reminder alerts ON हो गए। Browser बंद होने पर ये भरोसेमंद तरीके से नहीं चलेंगे; native Android app इस्तेमाल करें।');
  }catch(e){alert('Notification error: '+e.message)}
 }
 const notifiedFollowups=new Set();
@@ -2130,7 +2182,7 @@ setInterval(checkFollowupNotifications,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkFollowupNotifications()});
 
 
-init().catch(e=>{setStatus('Startup error');message((e&&e.message?e.message:String(e))+(e&&e.stack?' · '+String(e.stack).split('\n').slice(1,3).join(' | '):''),true)}).finally(()=>setTimeout(()=>$('splash')?.classList.add('hide'),1800));
+init().then(()=>{scheduleNativeReminders();setInterval(scheduleNativeReminders,60000)}).catch(e=>{setStatus('Startup error');message((e&&e.message?e.message:String(e))+(e&&e.stack?' · '+String(e.stack).split('\n').slice(1,3).join(' | '):''),true)}).finally(()=>setTimeout(()=>$('splash')?.classList.add('hide'),1800));
 </script>
 <script>
 /* Android/PWA: actively check and apply new app versions */
